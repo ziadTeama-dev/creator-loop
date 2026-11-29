@@ -1,11 +1,21 @@
 import { Router } from "express";
-import { addCreator, getCreators } from "../controllers/mediaController.mjs";
+import {
+    addCreator,
+    deleteCreator,
+    getCreatorById,
+    getCreatorStats,
+    getCreators,
+    updateCreator
+} from "../controllers/mediaController.mjs";
 
+const creatorRouter = Router();
 
-const creator_router = Router();
+// Keep the statistics route before /:id so "stats" is never treated as an ID.
+creatorRouter.get("/stats", getCreatorStats);
+creatorRouter.get("/", getCreators);
+creatorRouter.get("/:id", getCreatorById);
+creatorRouter.post("/", addCreator);
+creatorRouter.patch("/:id", updateCreator);
+creatorRouter.delete("/:id", deleteCreator);
 
-creator_router.post("/Creators/Create" , addCreator)
-creator_router.get("/Creators" , getCreators)
-
-
-export default creator_router
+export default creatorRouter;
