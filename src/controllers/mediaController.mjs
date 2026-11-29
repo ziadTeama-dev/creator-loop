@@ -10,8 +10,9 @@ const httpError = (statusCode, message) => {
     return error;
 };
 
-const escapeRegExp = (value) => value.split("").map((character) =>
-    ".^$*+?()[]{}|\\-".includes(character) ? "\\" + character : character
+const REGEX_META_CHARACTERS = new Set([".", "^", "$", "*", "+", "?", "(", ")", "[", "]", "{", "}", "|", "\\"]);
+const escapeRegExp = (value) => Array.from(value, (character) =>
+    REGEX_META_CHARACTERS.has(character) ? "\\" + character : character
 ).join("");
 
 const cleanString = (value) => typeof value === "string" ? value.trim() : value;
