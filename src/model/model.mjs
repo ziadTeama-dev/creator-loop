@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
 import { creator } from "./creator.mjs";
 
-const DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017/marquest";
+// Keep the original prototype database name so existing local data remains visible.
+const DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017/myapp";
 
 const migrateLegacyCreatorFields = async () => {
     const legacyCreators = await creator.collection.find({
@@ -20,23 +21,18 @@ const migrateLegacyCreatorFields = async () => {
         if (!document.name && document.creatorname) {
             fieldsToSet.name = document.creatorname;
         }
-
         if (!document.email && document.creatoremail) {
             fieldsToSet.email = document.creatoremail;
         }
-
         if (!document.instagramUrl && document.creatorinstegram) {
             fieldsToSet.instagramUrl = document.creatorinstegram;
         }
-
         if (!document.status) {
             fieldsToSet.status = "not_contacted";
         }
-
         if (!document.createdAt) {
             fieldsToSet.createdAt = document._id?.getTimestamp?.() ?? new Date();
         }
-
         if (!document.updatedAt) {
             fieldsToSet.updatedAt = fieldsToSet.createdAt ?? new Date();
         }
@@ -64,10 +60,7 @@ export const connection_mongo = async () => {
     const uri = process.env.CONNECTION_URL || DEFAULT_MONGO_URI;
 
     try {
-        await mongoose.connect(uri, {
-            serverSelectionTimeoutMS: 5000
-        });
-
+        await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
         await migrateLegacyCreatorFields();
         console.log("MongoDB connected successfully.");
     } catch (error) {
