@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0c0f14">
+    <meta name="description" content="MarQuest keeps your creator outreach organized.">
+    <title>MarQuest — Creator Outreach</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar">
+            <a class="brand" href="/" aria-label="MarQuest home">
+                <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span class="brand-name">marquest<span class="brand-period">.</span></span>
+            </a>
+            <div class="sidebar-section-label">WORKSPACE</div>
+            <nav class="primary-nav" aria-label="Main navigation">
+                <button class="nav-link is-active" type="button" data-nav="overview">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg></span>
+                    <span>Overview</span>
+                </button>
+                <button class="nav-link" type="button" data-nav="creators">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.25"></circle><path d="M3.5 19c.45-3.05 2.35-4.65 5.5-4.65s5.05 1.6 5.5 4.65"></path><path d="M16 5.2a3.15 3.15 0 0 1 0 6.1M17 14.5c2.05.5 3.2 1.95 3.5 4.5"></path></svg></span>
+                    <span>Creators</span><span class="nav-count" id="sidebarCreatorCount">0</span>
+                </button>
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="sidebar-note"><span class="sidebar-note-icon" aria-hidden="true">✳</span><div><strong>Stay in the loop</strong><p>Keep every conversation moving.</p></div></div>
+                <div class="profile-row"><div class="profile-avatar">Z</div><div class="profile-copy"><strong>Your workspace</strong><span>Personal account</span></div><span class="profile-menu" aria-hidden="true">···</span></div>
+            </div>
+        </aside>
+
+        <div class="mobile-scrim" id="mobileScrim"></div>
+
+        <main class="main-area">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="icon-button mobile-menu-button" id="mobileMenuButton" type="button" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+                    <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-divider">/</span><strong id="pageHeading">Overview</strong></div>
+                </div>
+                <div class="topbar-actions"><div class="topbar-status"><span></span> Connected to your workspace</div><button class="button button-primary button-small" id="topAddCreator" type="button"><span class="button-plus">+</span> Add creator</button><div class="topbar-avatar" aria-label="Your account">Z</div></div>
+            </header>
+            <div class="page-container" id="pageContent"><div class="page-loading"><span class="loading-spinner"></span><span>Getting your workspace ready...</span></div></div>
+        </main>
+    </div>
+
+    <div class="modal-backdrop" id="creatorModal" hidden>
+        <section class="creator-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <div><div class="eyebrow">CREATOR DETAILS</div><h2 id="modalTitle">Add a creator</h2><p>Keep the people you want to reach out to in one place.</p></div>
+                <button class="icon-button modal-close" id="closeCreatorModal" type="button" aria-label="Close dialog"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg></button>
+            </div>
+            <form id="creatorForm" novalidate>
+                <div class="form-grid">
+                    <label class="field field-full"><span>Creator name <b>*</b></span><input id="creatorName" name="name" type="text" maxlength="70" placeholder="e.g. Dani" required><small class="field-error" data-error-for="name"></small></label>
+                    <label class="field field-full"><span>Email address</span><input id="creatorEmail" name="email" type="email" maxlength="254" placeholder="creator@example.com"><small class="field-error" data-error-for="email"></small></label>
+                    <label class="field"><span>Instagram URL</span><input id="creatorInstagram" name="instagramUrl" type="url" placeholder="https://instagram.com/..."><small class="field-error" data-error-for="instagramUrl"></small></label>
+                    <label class="field"><span>YouTube URL</span><input id="creatorYoutube" name="youtubeUrl" type="url" placeholder="https://youtube.com/@..."><small class="field-error" data-error-for="youtubeUrl"></small></label>
+                    <label class="field field-full"><span>TikTok URL</span><input id="creatorTiktok" name="tiktokUrl" type="url" placeholder="https://tiktok.com/@..."><small class="field-error" data-error-for="tiktokUrl"></small></label>
+                    <label class="field field-full"><span>Notes <em>OPTIONAL</em></span><textarea id="creatorNotes" name="notes" rows="3" maxlength="1200" placeholder="What should you remember about this creator?"></textarea><small class="field-hint">A quick note about their content, audience, or your outreach idea.</small></label>
+                </div>
+                <div class="modal-footer"><span class="modal-required"><b>*</b> Required field</span><div class="modal-actions"><button class="button button-ghost" id="cancelCreatorModal" type="button">Cancel</button><button class="button button-primary" id="saveCreatorButton" type="submit"><span id="saveButtonText">Save creator</span><span class="button-arrow" aria-hidden="true">↗</span></button></div></div>
+            </form>
+        </section>
+    </div>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
