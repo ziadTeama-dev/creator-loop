@@ -12,6 +12,8 @@ const isOptionalHttpUrl = (value) => {
 
 const campaignSchema = new mongoose.Schema(
     {
+        // Every campaign belongs to exactly one tenant workspace.
+        workspaceId: { type: mongoose.Schema.Types.ObjectId, ref: "Workspace", default: null, index: true },
         name: {
             type: String,
             required: [true, "Campaign name is required."],
