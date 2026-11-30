@@ -41,7 +41,7 @@ const validateId = (id) => {
 
 export const getCreators = async (req, res, next) => {
     try {
-        const query = {};
+        const query = { workspaceId: req.user.workspaceId };
         const searchTerm = typeof req.query.q === "string" ? req.query.q.trim() : "";
         const status = typeof req.query.status === "string" ? req.query.status : "";
         const sortOption = typeof req.query.sort === "string" ? req.query.sort : "newest";
@@ -73,13 +73,13 @@ export const getCreators = async (req, res, next) => {
     }
 };
 
-export const getCreatorStats = async (_req, res, next) => {
+export const getCreatorStats = async (req, res, next) => {
     try {
         const [total, notContacted, contacted, replied] = await Promise.all([
-            Creator.countDocuments(),
-            Creator.countDocuments({ status: "not_contacted" }),
-            Creator.countDocuments({ status: "contacted" }),
-            Creator.countDocuments({ status: "replied" })
+            Creator.countDocuments({ workspaceId: req.user.workspaceId }),
+            Creator.countDocuments({ workspaceId: req.user.workspaceId, status: "not_contacted" }),
+            Creator.countDocuments({ workspaceId: req.user.workspaceId, status: "contacted" }),
+            Creator.countDocuments({ workspaceId: req.user.workspaceId, status: "replied" })
         ]);
         res.status(200).json({ success: true, data: { total, notContacted, contacted, replied } });
     } catch (error) {
@@ -90,7 +90,7 @@ export const getCreatorStats = async (_req, res, next) => {
 export const getCreatorById = async (req, res, next) => {
     try {
         validateId(req.params.id);
-        const foundCreator = await Creator.findById(req.params.id).lean();
+        const foundCreator = await Creator.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId }).lean();
         if (!foundCreator) throw httpError(404, "Creator not found.");
         res.status(200).json({ success: true, data: foundCreator });
     } catch (error) {
@@ -104,7 +104,7 @@ export const addCreator = async (req, res, next) => {
         const payload = pickCreatorFields(req.body, EDITABLE_FIELDS);
         if (!payload.name) throw httpError(400, "Creator name is required.");
 
-        const createdCreator = await Creator.create(payload);
+        const createdCreator = await Creator.create({ ...payload, workspaceId: req.user.workspaceId });
         res.status(201).json({
             success: true,
             message: "Creator created successfully.",
@@ -129,7 +129,7 @@ export const updateCreator = async (req, res, next) => {
             throw httpError(400, "The requested outreach status is invalid.");
         }
 
-        const foundCreator = await Creator.findById(req.params.id);
+        const foundCreator = await Creator.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!foundCreator) throw httpError(404, "Creator not found.");
 
         for (const [field, value] of Object.entries(updates)) foundCreator[field] = value;
@@ -162,10 +162,10 @@ export const updateCreator = async (req, res, next) => {
 export const deleteCreator = async (req, res, next) => {
     try {
         validateId(req.params.id);
-        const deletedCreator = await Creator.findByIdAndDelete(req.params.id);
+        const deletedCreator = await Creator.findOneAndDelete({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!deletedCreator) throw httpError(404, "Creator not found.");
         // Remove campaign-specific assignments, never the campaign or any other creator.
-        await Outreach.deleteMany({ creator: deletedCreator._id });
+        await Outreach.deleteMany({ creator: deletedCreator._id, workspaceId: req.user.workspaceId });
         res.status(200).json({ success: true, message: "Creator deleted successfully." });
     } catch (error) {
         next(error);

@@ -19,6 +19,7 @@ const toastRegion = document.getElementById("toastRegion");
 const sidebar = document.getElementById("sidebar");
 const mobileScrim = document.getElementById("mobileScrim");
 const API_BASE = "/api/creators";
+let workspaceLoadGeneration = 0;
 
 const STATUS_LABELS = {
     not_contacted: "Not Contacted",
@@ -82,39 +83,33 @@ const showToast = (message, type = "success") => {
     window.setTimeout(() => toast.remove(), 3600);
 };
 
-const apiRequest = async (url, options = {}) => {
-    const response = await fetch(url, {
-        ...options,
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
-    });
-
-    let result = {};
-    try { result = await response.json(); } catch { result = {}; }
-
-    if (!response.ok || result.success === false) {
-        throw new Error(result.message || "The request could not be completed.");
-    }
-    return result;
+const apiRequest = (url, options = {}) => {
+    // Auth owns cookie handling and refresh synchronization for all app modules.
+    return window.marquestRequest(url, options);
 };
 
 const fetchWorkspace = async () => {
+    // Ignore responses started under an older signed-in account.
+    const requestGeneration = ++workspaceLoadGeneration;
     state.loading = true;
     try {
         const [creatorsResponse, statsResponse] = await Promise.all([
             apiRequest(API_BASE + "?sort=newest"),
             apiRequest(API_BASE + "/stats")
         ]);
+        if (requestGeneration !== workspaceLoadGeneration) return;
         state.creators = Array.isArray(creatorsResponse.data) ? creatorsResponse.data : [];
         state.stats = statsResponse.data || { total: 0, notContacted: 0, contacted: 0, replied: 0 };
         document.getElementById("sidebarCreatorCount").textContent = String(state.stats.total || 0);
         renderPage();
     } catch (error) {
+        if (requestGeneration !== workspaceLoadGeneration) return;
         pageContent.innerHTML = '<div class="panel empty-state"><div class="empty-illustration">!</div><h3>Could not load your workspace</h3><p>' +
             escapeHtml(error.message) +
             '</p><button class="button button-primary" type="button" data-retry>Try again</button></div>';
         showToast(error.message, "error");
     } finally {
-        state.loading = false;
+        if (requestGeneration === workspaceLoadGeneration) state.loading = false;
     }
 };
 
@@ -399,4 +394,4 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !creatorModal.hidden) closeCreatorModal();
 });
 
-fetchWorkspace();
+window.initializeMarQuest = fetchWorkspace;

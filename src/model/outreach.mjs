@@ -3,6 +3,8 @@ import { creator } from "./creator.mjs";
 
 const outreachSchema = new mongoose.Schema(
     {
+        // Keep assignment tenant ownership explicit, even when records are queried by campaign.
+        workspaceId: { type: mongoose.Schema.Types.ObjectId, ref: "Workspace", default: null, index: true },
         campaign: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Campaign",

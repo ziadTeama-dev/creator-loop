@@ -44,8 +44,8 @@ const pickFields = (body, fields) => {
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const ensureCampaign = async (id) => {
-    const campaign = await Campaign.findById(id);
+const ensureCampaign = async (id, workspaceId) => {
+    const campaign = await Campaign.findOne({ _id: id, workspaceId });
     if (!campaign) throw httpError(404, "Campaign not found.");
     return campaign;
 };
@@ -63,7 +63,7 @@ const getOutreachStats = (records) => {
 
 export const getCampaigns = async (req, res, next) => {
     try {
-        const query = {};
+        const query = { workspaceId: req.user.workspaceId };
         const searchTerm = typeof req.query.q === "string" ? req.query.q.trim() : "";
         const status = typeof req.query.status === "string" ? req.query.status : "";
         if (searchTerm) {
@@ -83,7 +83,7 @@ export const getCampaigns = async (req, res, next) => {
         const ids = campaigns.map((campaign) => campaign._id);
         const grouped = ids.length
             ? await Outreach.aggregate([
-                { $match: { campaign: { $in: ids } } },
+                { $match: { campaign: { $in: ids }, workspaceId: new mongoose.Types.ObjectId(req.user.workspaceId) } },
                 {
                     $group: {
                         _id: "$campaign",
@@ -121,11 +121,15 @@ export const getCampaigns = async (req, res, next) => {
 export const getCampaignById = async (req, res, next) => {
     try {
         validateId(req.params.id);
-        const campaign = await Campaign.findById(req.params.id).lean();
+        const campaign = await Campaign.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId }).lean();
         if (!campaign) throw httpError(404, "Campaign not found.");
 
-        const outreachRecords = await Outreach.find({ campaign: campaign._id })
-            .populate({ path: "creator", select: "name email instagramUrl youtubeUrl tiktokUrl" })
+        const outreachRecords = await Outreach.find({ campaign: campaign._id, workspaceId: req.user.workspaceId })
+            .populate({
+                path: "creator",
+                match: { workspaceId: req.user.workspaceId }, // Never populate a creator from another workspace.
+                select: "name email instagramUrl youtubeUrl tiktokUrl"
+            })
             .sort({ createdAt: -1 })
             .lean();
         const creators = outreachRecords.filter((record) => record.creator);
@@ -144,7 +148,7 @@ export const createCampaign = async (req, res, next) => {
         const payload = pickFields(req.body, CAMPAIGN_FIELDS);
         if (!payload.name) throw httpError(400, "Campaign name is required.");
         if (!payload.gameName) throw httpError(400, "Game name is required.");
-        const campaign = await Campaign.create(payload);
+        const campaign = await Campaign.create({ ...payload, workspaceId: req.user.workspaceId });
         res.status(201).json({ success: true, message: "Campaign created successfully.", data: campaign });
     } catch (error) {
         next(error);
@@ -167,7 +171,7 @@ export const updateCampaign = async (req, res, next) => {
             throw httpError(400, "The requested campaign status is invalid.");
         }
 
-        const campaign = await Campaign.findById(req.params.id);
+        const campaign = await Campaign.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!campaign) throw httpError(404, "Campaign not found.");
         for (const [field, value] of Object.entries(updates)) campaign[field] = value;
         await campaign.save();
@@ -180,9 +184,9 @@ export const updateCampaign = async (req, res, next) => {
 export const deleteCampaign = async (req, res, next) => {
     try {
         validateId(req.params.id);
-        const campaign = await Campaign.findById(req.params.id);
+        const campaign = await Campaign.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!campaign) throw httpError(404, "Campaign not found.");
-        await Outreach.deleteMany({ campaign: campaign._id });
+        await Outreach.deleteMany({ campaign: campaign._id, workspaceId: req.user.workspaceId });
         await campaign.deleteOne();
         res.status(200).json({ success: true, message: "Campaign and its creator assignments were deleted." });
     } catch (error) {
@@ -194,7 +198,7 @@ export const addCampaignCreators = async (req, res, next) => {
     try {
         validateId(req.params.id);
         validateBody(req.body);
-        const campaign = await ensureCampaign(req.params.id);
+        const campaign = await ensureCampaign(req.params.id, req.user.workspaceId);
         const requestedIds = Array.isArray(req.body.creatorIds)
             ? req.body.creatorIds
             : (req.body.creatorId ? [req.body.creatorId] : []);
@@ -203,19 +207,23 @@ export const addCampaignCreators = async (req, res, next) => {
 
         const uniqueIds = [...new Set(requestedIds.map(String))];
         uniqueIds.forEach((id) => validateId(id, "Creator"));
-        const existingCreators = await Creator.find({ _id: { $in: uniqueIds } }).select("_id").lean();
+        const existingCreators = await Creator.find({ _id: { $in: uniqueIds }, workspaceId: req.user.workspaceId }).select("_id").lean();
         if (existingCreators.length !== uniqueIds.length) throw httpError(404, "One or more selected creators could not be found.");
 
         const result = await Outreach.bulkWrite(uniqueIds.map((creatorId) => ({
             updateOne: {
-                filter: { campaign: campaign._id, creator: creatorId },
-                update: { $setOnInsert: { campaign: campaign._id, creator: creatorId, status: "not_contacted", notes: "" } },
+                filter: { campaign: campaign._id, creator: creatorId, workspaceId: req.user.workspaceId },
+                update: { $setOnInsert: { campaign: campaign._id, creator: creatorId, workspaceId: req.user.workspaceId, status: "not_contacted", notes: "" } },
                 upsert: true
             }
         })), { ordered: false });
 
-        const records = await Outreach.find({ campaign: campaign._id })
-            .populate({ path: "creator", select: "name email instagramUrl youtubeUrl tiktokUrl" })
+        const records = await Outreach.find({ campaign: campaign._id, workspaceId: req.user.workspaceId })
+            .populate({
+                path: "creator",
+                match: { workspaceId: req.user.workspaceId }, // Never populate a creator from another workspace.
+                select: "name email instagramUrl youtubeUrl tiktokUrl"
+            })
             .sort({ createdAt: -1 })
             .lean();
         res.status(200).json({
@@ -240,7 +248,7 @@ export const updateCampaignCreator = async (req, res, next) => {
             throw httpError(400, "The requested campaign outreach status is invalid.");
         }
 
-        const record = await Outreach.findOne({ _id: req.params.outreachId, campaign: req.params.id });
+        const record = await Outreach.findOne({ _id: req.params.outreachId, campaign: req.params.id, workspaceId: req.user.workspaceId });
         if (!record) throw httpError(404, "Creator assignment not found in this campaign.");
 
         if (Object.prototype.hasOwnProperty.call(updates, "notes")) record.notes = updates.notes;
@@ -259,8 +267,12 @@ export const updateCampaignCreator = async (req, res, next) => {
             }
         }
         await record.save();
-        const updated = await Outreach.findById(record._id)
-            .populate({ path: "creator", select: "name email instagramUrl youtubeUrl tiktokUrl" })
+        const updated = await Outreach.findOne({ _id: record._id, workspaceId: req.user.workspaceId })
+            .populate({
+                path: "creator",
+                match: { workspaceId: req.user.workspaceId }, // Never populate a creator from another workspace.
+                select: "name email instagramUrl youtubeUrl tiktokUrl"
+            })
             .lean();
         res.status(200).json({ success: true, message: "Campaign creator updated successfully.", data: updated });
     } catch (error) {
@@ -272,7 +284,7 @@ export const removeCampaignCreator = async (req, res, next) => {
     try {
         validateId(req.params.id);
         validateId(req.params.outreachId, "Outreach");
-        const deleted = await Outreach.findOneAndDelete({ _id: req.params.outreachId, campaign: req.params.id });
+        const deleted = await Outreach.findOneAndDelete({ _id: req.params.outreachId, campaign: req.params.id, workspaceId: req.user.workspaceId });
         if (!deleted) throw httpError(404, "Creator assignment not found in this campaign.");
         res.status(200).json({ success: true, message: "Creator removed from this campaign." });
     } catch (error) {

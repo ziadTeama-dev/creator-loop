@@ -41,6 +41,9 @@ For a normal run, use npm start.
 | --- | --- | --- |
 | CONNECTION_URL | No | MongoDB URI. Defaults to mongodb://127.0.0.1:27017/myapp to preserve the original prototype database. |
 | PORT | No | HTTP port. Defaults to 3000. |
+| JWT_ACCESS_SECRET | Production required | Random secret of at least 32 characters used to sign access JWTs. |
+| APP_ORIGIN | Recommended in production | Canonical public origin, for example `https://app.example.com`. |
+| COOKIE_SECURE | No | Set to `true` when cookies are served over HTTPS. Production enables Secure automatically. |
 
 Never commit .env. The repository includes .env.example with placeholders only.
 
@@ -70,6 +73,49 @@ POST /api/creators accepts a JSON object with name, email, instagramUrl, youtube
 
 Changing a creator to contacted records contactedAt. Changing to replied records both contactedAt and repliedAt. Moving back to not_contacted clears both timestamps.
 
+## Local authentication and authorization
+
+MarQuest uses local email/password accounts. No Google, Discord, Steam, or other external identity provider is involved.
+
+### Authentication
+
+- `POST /api/auth/register` creates a user and a private workspace.
+- `POST /api/auth/login` verifies credentials with Passport Local.
+- `GET /api/auth/me` returns the currently authenticated user.
+- `POST /api/auth/refresh` rotates the refresh token and issues a new access JWT.
+- `POST /api/auth/logout` revokes the current refresh session.
+
+Passwords are hashed with Argon2id. The API issues a short-lived (15-minute) HS256 access JWT and a random 30-day refresh token. Both are stored in `HttpOnly`, `SameSite=Strict` cookies; `Secure` is enabled in production. Only a SHA-256 hash of the refresh token is stored in MongoDB, and refresh-token reuse revokes that token family.
+
+State-changing browser requests must include the CSRF header read from the `mq_csrf` cookie. The frontend adds it automatically. Auth requests are also checked against the configured request origin and rate-limited.
+
+Generate a signing secret locally with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+Set `JWT_ACCESS_SECRET`, `APP_ORIGIN` and HTTPS cookie configuration in the production environment. Never use the local development fallback outside local development.
+
+### Workspaces and authorization
+
+Every user has a workspace. Creator, campaign, and outreach records carry a `workspaceId`, and every data query is scoped to the authenticated user's workspace. Supplying another workspace's document ID does not grant access to it.
+
+The role permission matrix is centralized in `src/middleware/authorization.mjs`:
+
+- `owner` can manage workspace-level capabilities and all creator/campaign operations.
+- `admin` can manage creators and campaigns, but cannot manage workspace membership/settings.
+- `member` can read, create, and update creators/campaigns, but cannot delete them.
+
+All newly registered accounts start as `owner`. There is not yet a public invitation/member-management screen; the role model and route guards are ready for that next feature.
+
+### Existing data migration
+
+On startup, records created before authentication are assigned to a dedicated legacy workspace. The first account registered after this migration claims that workspace and keeps the existing creator and campaign data. Subsequent registrations receive isolated workspaces. The migration adds ownership fields without deleting existing records.
+
+### Distributed deployment notes
+
+Access JWT validation is stateless, so API instances can validate tokens when they share the same signing secret and issuer/audience configuration. Refresh sessions live in MongoDB and can be used by multiple instances through the shared database. Before running multiple instances in production, move the in-memory login rate limiter to a shared store (for example Redis), configure a trusted `APP_ORIGIN`, terminate traffic with HTTPS, and use the same secret-management/rotation policy across services.
 ## Existing data
 
 The original prototype used creatorname, creatorinstegram, and creatoremail. On startup, the database connection migrates these values into name, instagramUrl, and email, sets the default status and timestamps, and removes the legacy field keys from the same documents. The migration retains the original Mongoose model name and collection. Back up your database before the first startup with the new version.
