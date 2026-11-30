@@ -113,6 +113,8 @@
     };
 
     const showAuth = (nextMode = "register") => {
+        // Do not leave the previous account's campaign cache in the hidden app.
+        window.campaignsUI?.reset?.();
         mode = nextMode;
         authScreen.hidden = false;
         appShell.hidden = true;
@@ -121,6 +123,8 @@
     };
 
     const showApp = (user) => {
+        // Every successful auth/refresh establishes the active account context.
+        window.campaignsUI?.reset?.();
         authScreen.hidden = true;
         appShell.hidden = false;
         const name = user?.name || "MarQuest User";
