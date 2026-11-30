@@ -1,0 +1,158 @@
+(() => {
+    const authScreen = document.getElementById("authScreen");
+    const appShell = document.querySelector(".app-shell");
+    const mount = document.getElementById("authFormMount");
+    const errorBox = document.getElementById("authError");
+    let mode = "register";
+    let busy = false;
+
+    const readCookie = (name) => document.cookie.split("; ")
+        .find((part) => part.startsWith(name + "="))
+        ?.slice(name.length + 1);
+
+    const csrfHeaders = () => {
+        const token = readCookie("mq_csrf");
+        return token ? { "x-csrf-token": decodeURIComponent(token) } : {};
+    };
+
+    const request = async (url, options = {}) => {
+        const response = await fetch(url, {
+            ...options,
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.success === false) {
+            throw new Error(result.message || "Something went wrong. Please try again.");
+        }
+        return result;
+    };
+
+    const renderForm = () => {
+        const registering = mode === "register";
+        document.getElementById("authEyebrow").textContent = registering ? "GET STARTED" : "WELCOME BACK";
+        document.getElementById("authTitle").textContent = registering ? "Create your workspace" : "Sign in to MarQuest";
+        document.getElementById("authSubtitle").textContent = registering
+            ? "Set up your space. Start building better relationships."
+            : "Pick up where your next collaboration left off.";
+
+        mount.innerHTML = `
+            <form class="auth-form" id="authForm" novalidate>
+                ${registering ? `
+                    <label class="auth-field"><span>Your name</span><input name="name" type="text" autocomplete="name" maxlength="70" placeholder="e.g. Alex Morgan" required></label>
+                    <label class="auth-field"><span>Workspace name <small>OPTIONAL</small></span><input name="workspaceName" type="text" maxlength="80" autocomplete="organization" placeholder="e.g. Pixel Forge Studio"></label>
+                ` : ""}
+                <label class="auth-field"><span>Email address</span><input name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required></label>
+                <label class="auth-field"><span>Password</span><input name="password" type="password" autocomplete="${registering ? "new-password" : "current-password"}" minlength="${registering ? "10" : "1"}" maxlength="128" placeholder="${registering ? "At least 10 characters" : "Enter your password"}" required></label>
+                ${registering ? '<p class="auth-password-note"><span>✳</span> Use at least 10 characters. Your password is securely hashed before it is stored.</p>' : ""}
+                <button class="auth-submit" type="submit"><span>${registering ? "Create workspace" : "Sign in"}</span><b>↗</b></button>
+            </form>
+            <div class="auth-switch"><span>${registering ? "Already have a workspace?" : "New to MarQuest?"}</span><button type="button" id="authModeToggle">${registering ? "Sign in" : "Create an account"}</button></div>
+        `;
+
+        document.getElementById("authModeToggle").addEventListener("click", () => {
+            mode = registering ? "login" : "register";
+            errorBox.textContent = "";
+            renderForm();
+        });
+
+        document.getElementById("authForm").addEventListener("submit", submitForm);
+    };
+
+    const showAuth = (nextMode = "register") => {
+        mode = nextMode;
+        authScreen.hidden = false;
+        appShell.hidden = true;
+        errorBox.textContent = "";
+        renderForm();
+    };
+
+    const showApp = (user) => {
+        authScreen.hidden = true;
+        appShell.hidden = false;
+        const name = user?.name || "MarQuest User";
+        const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || "").join("") || "M";
+        document.getElementById("sidebarUserName").textContent = name;
+        document.getElementById("sidebarUserRole").textContent = (user?.role || "member") + " account";
+        document.getElementById("topbarAvatar").textContent = initials;
+        document.getElementById("topbarAvatar").title = user?.email || name;
+        window.initializeMarQuest?.();
+    };
+
+    const submitForm = async (event) => {
+        event.preventDefault();
+        if (busy) return;
+
+        const form = event.currentTarget;
+        const formData = new FormData(form);
+        const registering = mode === "register";
+        const payload = Object.fromEntries(formData.entries());
+        const email = String(payload.email || "").trim().toLowerCase();
+        const password = String(payload.password || "");
+        const name = String(payload.name || "").trim();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errorBox.textContent = "Enter a valid email address.";
+            form.elements.email.focus();
+            return;
+        }
+        if (registering && name.length < 2) {
+            errorBox.textContent = "Enter your name (at least 2 characters).";
+            form.elements.name.focus();
+            return;
+        }
+        if (registering && (password.length < 10 || password.length > 128)) {
+            errorBox.textContent = "Your password must contain between 10 and 128 characters.";
+            form.elements.password.focus();
+            return;
+        }
+        if (!registering && !password) {
+            errorBox.textContent = "Enter your password.";
+            form.elements.password.focus();
+            return;
+        }
+
+        const submitButton = form.querySelector(".auth-submit");
+        busy = true;
+        submitButton.disabled = true;
+        submitButton.querySelector("span").textContent = registering ? "Creating workspace..." : "Signing in...";
+        errorBox.textContent = "";
+
+        try {
+            const result = await request("/api/auth/" + (registering ? "register" : "login"), {
+                method: "POST",
+                body: JSON.stringify({ ...payload, email, password })
+            });
+            showApp(result.data?.user);
+        } catch (error) {
+            errorBox.textContent = error.message;
+        } finally {
+            busy = false;
+            submitButton.disabled = false;
+            submitButton.querySelector("span").textContent = registering ? "Create workspace" : "Sign in";
+        }
+    };
+
+    const logout = async () => {
+        try {
+            await request("/api/auth/logout", { method: "POST", headers: csrfHeaders() });
+        } catch (error) {
+            // Local cookies may already be invalid; always return to the sign-in screen.
+            console.warn("Sign-out request could not be completed:", error.message);
+        }
+        showAuth("login");
+    };
+
+    document.getElementById("logoutButton").addEventListener("click", logout);
+    window.addEventListener("marquest:unauthorized", () => showAuth("login"));
+
+    // Bootstrap the existing workspace only after the API confirms a valid JWT.
+    (async () => {
+        try {
+            const result = await request("/api/auth/me");
+            showApp(result.data?.user);
+        } catch {
+            showAuth("register");
+        }
+    })();
+})();
