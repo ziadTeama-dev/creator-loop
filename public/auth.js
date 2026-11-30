@@ -182,6 +182,8 @@
         const email = String(payload.email || "").trim().toLowerCase();
         const password = String(payload.password || "");
         const name = String(payload.name || "").trim();
+        const workspaceName = String(payload.workspaceName || "").trim();
+        payload.workspaceName = workspaceName;
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             errorBox.textContent = "Enter a valid email address.";
@@ -198,6 +200,11 @@
             form.elements.password.focus();
             return;
         }
+        if (registering && workspaceName.length === 1) {
+            errorBox.textContent = "Workspace name must contain at least 2 characters.";
+            form.elements.workspaceName.focus();
+            return;
+        }
         if (!registering && !password) {
             errorBox.textContent = "Enter your password.";
             form.elements.password.focus();
@@ -205,8 +212,10 @@
         }
 
         const submitButton = form.querySelector(".auth-submit");
+        const formControls = mount.querySelectorAll("input, button");
         busy = true;
-        submitButton.disabled = true;
+        form.setAttribute("aria-busy", "true");
+        formControls.forEach((control) => { control.disabled = true; });
         submitButton.querySelector("span").textContent = registering ? "Creating workspace..." : "Signing in...";
         errorBox.textContent = "";
 
@@ -221,7 +230,8 @@
             errorBox.textContent = error.message;
         } finally {
             busy = false;
-            submitButton.disabled = false;
+            form.setAttribute("aria-busy", "false");
+            formControls.forEach((control) => { control.disabled = false; });
             submitButton.querySelector("span").textContent = registering ? "Create workspace" : "Sign in";
         }
     };
