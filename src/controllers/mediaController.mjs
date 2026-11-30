@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { creator as Creator } from "../model/creator.mjs";
+import { Outreach } from "../model/outreach.mjs";
 
 const VALID_STATUSES = ["not_contacted", "contacted", "replied"];
 const EDITABLE_FIELDS = ["name", "email", "instagramUrl", "youtubeUrl", "tiktokUrl", "notes"];
@@ -163,6 +164,8 @@ export const deleteCreator = async (req, res, next) => {
         validateId(req.params.id);
         const deletedCreator = await Creator.findByIdAndDelete(req.params.id);
         if (!deletedCreator) throw httpError(404, "Creator not found.");
+        // Remove campaign-specific assignments, never the campaign or any other creator.
+        await Outreach.deleteMany({ creator: deletedCreator._id });
         res.status(200).json({ success: true, message: "Creator deleted successfully." });
     } catch (error) {
         next(error);

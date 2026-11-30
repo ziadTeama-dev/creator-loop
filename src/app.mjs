@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connection_mongo } from "./model/model.mjs";
 import creatorRouter from "./routers/creatorRouter.mjs";
+import campaignRouter from "./routers/campaignRouter.mjs";
 import { addCreator, getCreators } from "./controllers/mediaController.mjs";
 
 const app = express();
@@ -20,6 +21,7 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/creators", creatorRouter);
+app.use("/api/campaigns", campaignRouter);
 
 // Keep the original prototype URLs working for existing clients.
 app.get("/Creators", getCreators);
