@@ -395,3 +395,21 @@ document.addEventListener("keydown", (event) => {
 });
 
 window.initializeMarQuest = fetchWorkspace;
+
+// Invalidate pending tenant requests and clear every user-scoped view before
+// a new account is shown. This prevents the previous workspace flashing on screen.
+window.resetMarQuest = () => {
+    workspaceLoadGeneration += 1;
+    state.page = "overview";
+    state.creators = [];
+    state.stats = { total: 0, notContacted: 0, contacted: 0, replied: 0 };
+    state.search = "";
+    state.statusFilter = "all";
+    state.sort = "newest";
+    state.editingId = null;
+    state.loading = false;
+    closeCreatorModal();
+    document.getElementById("sidebarCreatorCount").textContent = "0";
+    pageHeading.textContent = "Overview";
+    pageContent.innerHTML = '<div class="page-loading"><span class="loading-spinner"></span><span>Loading your workspace...</span></div>';
+};
