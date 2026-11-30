@@ -125,7 +125,11 @@ export const getCampaignById = async (req, res, next) => {
         if (!campaign) throw httpError(404, "Campaign not found.");
 
         const outreachRecords = await Outreach.find({ campaign: campaign._id, workspaceId: req.user.workspaceId })
-            .populate({ path: "creator", select: "name email instagramUrl youtubeUrl tiktokUrl" })
+            .populate({
+                path: "creator",
+                match: { workspaceId: req.user.workspaceId }, // Never populate a creator from another workspace.
+                select: "name email instagramUrl youtubeUrl tiktokUrl"
+            })
             .sort({ createdAt: -1 })
             .lean();
         const creators = outreachRecords.filter((record) => record.creator);
@@ -215,7 +219,11 @@ export const addCampaignCreators = async (req, res, next) => {
         })), { ordered: false });
 
         const records = await Outreach.find({ campaign: campaign._id, workspaceId: req.user.workspaceId })
-            .populate({ path: "creator", select: "name email instagramUrl youtubeUrl tiktokUrl" })
+            .populate({
+                path: "creator",
+                match: { workspaceId: req.user.workspaceId }, // Never populate a creator from another workspace.
+                select: "name email instagramUrl youtubeUrl tiktokUrl"
+            })
             .sort({ createdAt: -1 })
             .lean();
         res.status(200).json({
@@ -260,7 +268,11 @@ export const updateCampaignCreator = async (req, res, next) => {
         }
         await record.save();
         const updated = await Outreach.findOne({ _id: record._id, workspaceId: req.user.workspaceId })
-            .populate({ path: "creator", select: "name email instagramUrl youtubeUrl tiktokUrl" })
+            .populate({
+                path: "creator",
+                match: { workspaceId: req.user.workspaceId }, // Never populate a creator from another workspace.
+                select: "name email instagramUrl youtubeUrl tiktokUrl"
+            })
             .lean();
         res.status(200).json({ success: true, message: "Campaign creator updated successfully.", data: updated });
     } catch (error) {
