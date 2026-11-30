@@ -12,9 +12,44 @@
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
     <script src="/campaigns.js" defer></script>
+    <script src="/auth.js" defer></script>
 </head>
 <body>
-    <div class="app-shell">
+    <!-- Local email/password authentication lives inside the product's own UI. -->
+    <main class="auth-screen" id="authScreen">
+        <div class="auth-noise" aria-hidden="true"></div>
+        <section class="auth-story">
+            <a class="brand auth-brand" href="/" aria-label="MarQuest home">
+                <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span class="brand-name">marquest<span class="brand-period">.</span></span>
+            </a>
+            <div class="auth-story-copy">
+                <span class="auth-kicker"><i></i> YOUR CREATOR OPERATIONS SPACE</span>
+                <h1>Make every<br>connection <em>count.</em></h1>
+                <p>One calm place to organize creators, manage campaigns, and keep every conversation moving.</p>
+                <div class="auth-proof">
+                    <div class="auth-proof-icon">✳</div>
+                    <div><strong>Built for the people building games.</strong><span>From the first outreach to the final reply.</span></div>
+                </div>
+            </div>
+            <div class="auth-story-foot"><span>MARQUEST WORKSPACE</span><span>01 — MAKE IT HAPPEN</span></div>
+        </section>
+        <section class="auth-form-side">
+            <div class="auth-form-wrap">
+                <div class="auth-mobile-brand">
+                    <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span class="brand-name">marquest<span class="brand-period">.</span></span>
+                </div>
+                <div class="auth-heading"><span class="eyebrow" id="authEyebrow">GET STARTED</span><h2 id="authTitle">Create your workspace</h2><p id="authSubtitle">Your next great collaboration starts here.</p></div>
+                <div id="authFormMount"></div>
+                <p class="auth-legal">By continuing, you agree to use MarQuest responsibly and keep your account secure.</p>
+                <div class="auth-error" id="authError" role="alert" aria-live="polite"></div>
+            </div>
+            <span class="auth-copyright">© 2026 MARQUEST · BUILT FOR CREATOR-LED TEAMS</span>
+        </section>
+    </main>
+
+    <div class="app-shell" hidden>
         <aside class="sidebar" id="sidebar">
             <a class="brand" href="/" aria-label="MarQuest home">
                 <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -37,7 +72,7 @@
             </nav>
             <div class="sidebar-bottom">
                 <div class="sidebar-note"><span class="sidebar-note-icon" aria-hidden="true">✳</span><div><strong>Stay in the loop</strong><p>Keep every conversation moving.</p></div></div>
-                <div class="profile-row"><div class="profile-avatar">Z</div><div class="profile-copy"><strong>Your workspace</strong><span>Personal account</span></div><span class="profile-menu" aria-hidden="true">···</span></div>
+                <div class="profile-row"><div class="profile-avatar">Z</div><div class="profile-copy"><strong id="sidebarUserName">Your workspace</strong><span id="sidebarUserRole">Owner account</span></div><button class="account-logout" id="logoutButton" type="button">Sign out</button></div>
             </div>
         </aside>
 
@@ -49,7 +84,7 @@
                     <button class="icon-button mobile-menu-button" id="mobileMenuButton" type="button" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
                     <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-divider">/</span><strong id="pageHeading">Overview</strong></div>
                 </div>
-                <div class="topbar-actions"><div class="topbar-status"><span></span> Connected to your workspace</div><button class="button button-primary button-small" id="topAddCreator" type="button"><span class="button-plus">+</span> Add creator</button><div class="topbar-avatar" aria-label="Your account">Z</div></div>
+                <div class="topbar-actions"><div class="topbar-status"><span></span> Connected to your workspace</div><button class="button button-primary button-small" id="topAddCreator" type="button"><span class="button-plus">+</span> Add creator</button><div class="topbar-avatar" id="topbarAvatar" aria-label="Your account">M</div></div>
             </header>
             <div class="page-container" id="pageContent"><div class="page-loading"><span class="loading-spinner"></span><span>Getting your workspace ready...</span></div></div>
         </main>
