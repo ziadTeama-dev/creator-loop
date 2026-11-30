@@ -1,5 +1,6 @@
 import {
     escapeHtml,
+    safeExternalUrl,
     showToast
 } from "./js/shared/ui.js";
 import { createCampaignViews } from "./js/campaigns/views.js";
@@ -7,6 +8,7 @@ import { createCampaignViews } from "./js/campaigns/views.js";
 (() => {
     const root = document.getElementById("pageContent");
     const heading = document.getElementById("pageHeading");
+    const toastRegion = document.getElementById("toastRegion");
     const API = "/api/campaigns";
     const CREATOR_API = "/api/creators";
     const CAMPAIGN_STATUSES = ["draft", "active", "completed", "archived"];
@@ -34,7 +36,9 @@ import { createCampaignViews } from "./js/campaigns/views.js";
         showToast(message, error ? "error" : "success");
 
     // Campaign operations share the same refresh lock as the dashboard APIs.
-    const request = (url, options = {}) => window.marque    const {
+    const request = (url, options = {}) => window.marquestRequest(url, options);
+
+    const {
         renderLoading,
         renderError,
         renderList,
@@ -79,9 +83,6 @@ import { createCampaignViews } from "./js/campaigns/views.js";
         state.status = "all";
         state.saving = false;
         document.getElementById("campaignModal")?.remove();
-    };
-
-name"]').focus();
     };
 
     const openCreatorPicker = async () => {
