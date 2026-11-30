@@ -180,7 +180,7 @@ export const updateCampaign = async (req, res, next) => {
 export const deleteCampaign = async (req, res, next) => {
     try {
         validateId(req.params.id);
-        const campaign = await Campaign.findById(req.params.id);
+        const campaign = await Campaign.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!campaign) throw httpError(404, "Campaign not found.");
         await Outreach.deleteMany({ campaign: campaign._id });
         await campaign.deleteOne();
