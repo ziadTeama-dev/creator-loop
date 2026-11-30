@@ -72,8 +72,12 @@ export const setAuthCookies = (res, accessToken, refreshToken) => {
     res.cookie("mq_refresh", refreshToken, refreshCookieOptions);
 };
 
-export const setCsrfCookie = (res) => {
-    const csrfToken = randomBytes(32).toString("hex");
+export const setCsrfCookie = (res, existingToken = null) => {
+    // Keep the token value stable while extending its lifetime. In-flight
+    // requests may already hold this value in their x-csrf-token header.
+    const csrfToken = typeof existingToken === "string" && /^[a-f0-9]{64}$/i.test(existingToken)
+        ? existingToken
+        : randomBytes(32).toString("hex");
     res.cookie("mq_csrf", csrfToken, csrfCookieOptions);
 };
 
