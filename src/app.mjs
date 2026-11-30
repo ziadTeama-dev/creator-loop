@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import passport from "./config/passport.mjs";
 import path from "node:path";
@@ -18,8 +19,22 @@ const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.resolve(currentDirectory, "../public");
 
 app.disable("x-powered-by");
+
+// Add standard HTTP security headers. Keep HSTS and HTTPS upgrades disabled
+// locally so the development server continues to work over http://localhost.
+const isProduction = process.env.NODE_ENV === "production";
+app.use(helmet({
+    strictTransportSecurity: isProduction,
+    contentSecurityPolicy: {
+        directives: {
+            upgradeInsecureRequests: isProduction ? [] : null
+        }
+    }
+}));
+
+// Bound incoming payload sizes and form parameter counts to limit abuse.
 app.use(express.json({ limit: "20kb" }));
-app.use(express.urlencoded({ extended: false, limit: "20kb" }));
+app.use(express.urlencoded({ extended: false, limit: "20kb", parameterLimit: 100 }));
 app.use(cookieParser());
 app.use(passport.initialize());
 
