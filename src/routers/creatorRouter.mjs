@@ -8,7 +8,7 @@ import {
     getCreatorStats,
     getCreators,
     updateCreator
-} from "../controllers/mediaController.mjs";
+} from "../controllers/creatorController.mjs";
 
 const creatorRouter = Router();
 
