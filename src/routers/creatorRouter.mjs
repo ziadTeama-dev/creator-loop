@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requirePermission } from "../middleware/authorization.mjs";
 import {
     addCreator,
     deleteCreator,
@@ -11,11 +12,11 @@ import {
 const creatorRouter = Router();
 
 // Keep the statistics route before /:id so "stats" is never treated as an ID.
-creatorRouter.get("/stats", getCreatorStats);
-creatorRouter.get("/", getCreators);
-creatorRouter.get("/:id", getCreatorById);
-creatorRouter.post("/", addCreator);
-creatorRouter.patch("/:id", updateCreator);
-creatorRouter.delete("/:id", deleteCreator);
+creatorRouter.get("/stats", requirePermission("creators:read"), getCreatorStats);
+creatorRouter.get("/", requirePermission("creators:read"), getCreators);
+creatorRouter.get("/:id", requirePermission("creators:read"), getCreatorById);
+creatorRouter.post("/", requirePermission("creators:create"), addCreator);
+creatorRouter.patch("/:id", requirePermission("creators:update"), updateCreator);
+creatorRouter.delete("/:id", requirePermission("creators:delete"), deleteCreator);
 
 export default creatorRouter;
