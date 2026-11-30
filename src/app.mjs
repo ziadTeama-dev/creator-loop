@@ -67,7 +67,7 @@ app.use((error, _req, res, _next) => {
     if (error.name === "ValidationError") {
         return res.status(400).json({
             success: false,
-            message: "Please check the submitted creator information.",
+            message: "Please check the submitted information.",
             errors: Object.values(error.errors).map((item) => item.message)
         });
     }
@@ -89,8 +89,14 @@ app.use((error, _req, res, _next) => {
 
 const startServer = async () => {
     try {
-        if (process.env.NODE_ENV === "production" && (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.length < 32 || /replace-with|change-me|example|your-secret/i.test(process.env.JWT_ACCESS_SECRET))) {
-            throw new Error("JWT_ACCESS_SECRET must contain at least 32 characters in production.");
+        if (process.env.NODE_ENV === "production") {
+            if (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.length < 32 || /replace-with|change-me|example|your-secret/i.test(process.env.JWT_ACCESS_SECRET)) {
+                throw new Error("JWT_ACCESS_SECRET must contain at least 32 characters in production.");
+            }
+            // Behind a TLS-terminating proxy, use the public HTTPS origin explicitly.
+            if (!process.env.APP_ORIGIN || new URL(process.env.APP_ORIGIN).protocol !== "https:") {
+                throw new Error("APP_ORIGIN must be set to the public HTTPS origin in production.");
+            }
         }
         await connection_mongo();
         app.listen(port, () => console.log("MarQuest is running at http://localhost:" + port));
