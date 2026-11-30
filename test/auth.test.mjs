@@ -119,6 +119,33 @@ test("access middleware rejects missing tokens and accepts valid workspace claim
     assert.equal(request.user.workspaceId, workspaceId);
 });
 
+test("access middleware rejects a stale tab workspace header after the account changes", () => {
+    const response = {
+        statusCode: null,
+        body: null,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; }
+    };
+    const workspaceId = String(new mongoose.Types.ObjectId());
+    const otherWorkspaceId = String(new mongoose.Types.ObjectId());
+    const userId = String(new mongoose.Types.ObjectId());
+    const token = jwt.sign(
+        { workspaceId, role: "owner" },
+        process.env.JWT_ACCESS_SECRET,
+        { subject: userId, issuer: "marquest", audience: "marquest-api", expiresIn: "1m" }
+    );
+    let calledNext = false;
+
+    authenticateAccessToken({
+        cookies: { mq_access: token },
+        get: (name) => name === "x-marquest-workspace-id" ? otherWorkspaceId : undefined
+    }, response, () => { calledNext = true; });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.body.success, false);
+    assert.equal(calledNext, false);
+});
+
 test("CSRF cookie keeps its value when a refresh session is renewed", () => {
     let cookieName;
     let cookieValue;
