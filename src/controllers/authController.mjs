@@ -198,7 +198,6 @@ export const refreshSession = async (req, res, next) => {
         }
 
         setAuthCookies(res, createAccessToken(user), nextRefreshToken);
-        setCsrfCookie(res);
         return res.status(200).json({ success: true, data: { user: safeUser(user) } });
     } catch (error) {
         return next(error);
