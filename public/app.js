@@ -1,3 +1,11 @@
+import {
+    escapeHtml,
+    formatDate,
+    initials,
+    safeExternalUrl,
+    showToast
+} from "./js/shared/ui.js";
+
 const state = {
     page: "overview",
     creators: [],
@@ -40,47 +48,9 @@ const icons = {
 
 const icon = (name) => icons[name] || "";
 
-const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-}[character]));
-
-const initials = (name) => String(name || "?").trim().split(/\s+/).filter(Boolean).slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase()).join("") || "?";
-
-const formatDate = (value) => {
-    if (!value) return "—";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "—";
-    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date);
-};
-
-const safeExternalUrl = (value) => {
-    if (!value) return "";
-    try {
-        const parsed = new URL(value);
-        return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "";
-    } catch {
-        return "";
-    }
-};
-
 const statusBadge = (status) => {
     const safeStatus = STATUS_LABELS[status] ? status : "not_contacted";
     return '<span class="status-badge status-' + safeStatus + '">' + STATUS_LABELS[safeStatus] + "</span>";
-};
-
-const showToast = (message, type = "success") => {
-    const toast = document.createElement("div");
-    toast.className = "toast" + (type === "error" ? " toast-error" : "");
-    const text = document.createElement("span");
-    text.textContent = message;
-    toast.append(text);
-    toastRegion.append(toast);
-    window.setTimeout(() => toast.remove(), 3600);
 };
 
 const apiRequest = (url, options = {}) => {
