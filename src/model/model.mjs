@@ -65,18 +65,29 @@ const migrateLegacyCreatorFields = async () => {
 // legacy workspace. The first account created can claim this workspace; all
 // later accounts receive a separate one. Existing records are never deleted.
 const migrateDataIntoLegacyWorkspace = async () => {
-    const legacyWorkspace = await Workspace.findOneAndUpdate(
-        { isLegacy: true, owner: null },
-        { $setOnInsert: { name: "MarQuest Legacy Workspace", isLegacy: true, owner: null } },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-
     const missingWorkspace = {
         $or: [{ workspaceId: { $exists: false } }, { workspaceId: null }]
     };
 
-    // Use native collection updates so this also safely handles older documents
-    // that predate the workspaceId field in their Mongoose schemas.
+    // Do not create an empty legacy workspace on every restart after the first
+    // owner has claimed the old data. Create one only if old records still exist.
+    let legacyWorkspace = await Workspace.findOne({ isLegacy: true, owner: null });
+    if (!legacyWorkspace) {
+        const [legacyCreators, legacyCampaigns, legacyOutreach] = await Promise.all([
+            creator.collection.countDocuments(missingWorkspace),
+            Campaign.collection.countDocuments(missingWorkspace),
+            Outreach.collection.countDocuments(missingWorkspace)
+        ]);
+        if (legacyCreators + legacyCampaigns + legacyOutreach === 0) return;
+
+        legacyWorkspace = await Workspace.create({
+            name: "MarQuest Legacy Workspace",
+            owner: null,
+            isLegacy: true
+        });
+    }
+
+    // Native updates also cover documents written before workspaceId existed.
     const [creators, campaigns, outreach] = await Promise.all([
         creator.collection.updateMany(missingWorkspace, { $set: { workspaceId: legacyWorkspace._id } }),
         Campaign.collection.updateMany(missingWorkspace, { $set: { workspaceId: legacyWorkspace._id } }),
