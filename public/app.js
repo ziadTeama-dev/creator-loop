@@ -323,7 +323,7 @@ const submitCreatorForm = async (event) => {
         const url = isEditing ? API_BASE + "/" + encodeURIComponent(state.editingId) : API_BASE;
         await apiRequest(url, { method: isEditing ? "PATCH" : "POST", body: JSON.stringify(payload) });
         closeCreatorModal();
-        await window.initializeMarQuest = fetchWorkspace;
+        await fetchWorkspace();
         showToast(isEditing ? "Creator details updated." : "Creator added to your workspace.");
     } catch (error) {
         showToast(error.message, "error");
@@ -415,4 +415,4 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !creatorModal.hidden) closeCreatorModal();
 });
 
-fetchWorkspace();
+window.initializeMarQuest = fetchWorkspace;
