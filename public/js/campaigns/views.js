@@ -5,9 +5,9 @@ import {
 } from "../shared/ui.js";
 
 /**
- * Campaign templates are kept separate from API orchestration and event handling.
- * The factory receives the current feature state and DOM roots; it returns
- * rendering functions that the controller calls after data changes.
+ * Campaign templates are separated from API orchestration and event handling.
+ * The controller passes the current feature state and DOM roots; these
+ * functions only render the screen or construct a form.
  */
 export const createCampaignViews = ({
     state,
