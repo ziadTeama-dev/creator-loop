@@ -162,7 +162,7 @@ export const updateCreator = async (req, res, next) => {
 export const deleteCreator = async (req, res, next) => {
     try {
         validateId(req.params.id);
-        const deletedCreator = await Creator.findByIdAndDelete(req.params.id);
+        const deletedCreator = await Creator.findOneAndDelete({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!deletedCreator) throw httpError(404, "Creator not found.");
         // Remove campaign-specific assignments, never the campaign or any other creator.
         await Outreach.deleteMany({ creator: deletedCreator._id });
