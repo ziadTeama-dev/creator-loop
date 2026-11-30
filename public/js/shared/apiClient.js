@@ -40,6 +40,9 @@ export const setAuthTransition = (value) => {
 
 export const isAuthTransition = () => authTransition;
 
+/** Wait for an in-flight rotation before revoking the current refresh-token family. */
+export const waitForRefresh = () => refreshPromise ? refreshPromise.catch(() => {}) : Promise.resolve();
+
 /** Subscribe to session changes broadcast by another tab in this browser profile. */
 export const subscribeSessionChanges = (callback) => {
     authChannel?.addEventListener("message", (event) => {
