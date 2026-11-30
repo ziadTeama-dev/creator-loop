@@ -27,6 +27,15 @@ app.use(helmet({
     strictTransportSecurity: isProduction,
     contentSecurityPolicy: {
         directives: {
+            defaultSrc: ["'self'"],
+            // The existing UI uses Google Fonts; no remote scripts are permitted.
+            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+            fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+            imgSrc: ["'self'", "data:", "https:"],
+            scriptSrc: ["'self'"],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            frameAncestors: ["'none'"],
             upgradeInsecureRequests: isProduction ? [] : null
         }
     }
@@ -100,8 +109,9 @@ const startServer = async () => {
         }
         await connection_mongo();
         app.listen(port, () => console.log("MarQuest is running at http://localhost:" + port));
-    } catch {
-        console.error("MarQuest could not start because the database is unavailable.");
+    } catch (error) {
+        // Keep startup failures visible so a bad secret/origin is not misreported as a DB outage.
+        console.error("MarQuest startup failed:", error.message);
         process.exitCode = 1;
     }
 };
