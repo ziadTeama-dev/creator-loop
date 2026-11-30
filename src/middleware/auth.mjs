@@ -17,7 +17,8 @@ export const getAccessTokenSecret = () => {
 export const authenticateAccessToken = (req, res, next) => {
     const authorization = req.get("authorization") || "";
     const bearerToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : null;
-    const token = req.cookies?.mq_access || bearerToken;
+    // Explicit Authorization headers support API clients; browser requests use the HttpOnly cookie.
+    const token = bearerToken || req.cookies?.mq_access;
 
     if (!token) {
         return res.status(401).json({ success: false, message: "Please sign in to continue." });
@@ -62,6 +63,11 @@ const tokensMatch = (cookieToken, headerToken) => {
 // state-changing request authenticated by cookies.
 export const csrfProtection = (req, res, next) => {
     if (safeMethods.has(req.method)) return next();
+
+    const authorization = req.get("authorization") || "";
+    // A request authenticated only by a Bearer header does not rely on ambient
+    // browser cookies, so the browser double-submit CSRF check does not apply.
+    if (authorization.startsWith("Bearer ") && !req.cookies?.mq_access) return next();
 
     const cookieToken = req.cookies?.mq_csrf;
     const headerToken = req.get("x-csrf-token");
