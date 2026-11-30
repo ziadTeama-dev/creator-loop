@@ -1,3 +1,14 @@
+import {
+    broadcastSessionChange,
+    csrfHeaders,
+    isAuthTransition,
+    request,
+    setActiveWorkspaceId,
+    setAuthTransition,
+    subscribeSessionChanges,
+    waitForRefresh
+} from "./js/shared/apiClient.js";
+
 (() => {
     const authScreen = document.getElementById("authScreen");
     const appShell = document.querySelector(".app-shell");
@@ -6,112 +17,20 @@
     let mode = "register";
     let busy = false;
 
-    const readCookie = (name) => document.cookie.split("; ")
-        .find((part) => part.startsWith(name + "="))
-        ?.slice(name.length + 1);
-
-    const csrfHeaders = () => {
-        const token = readCookie("mq_csrf");
-        return token ? { "x-csrf-token": decodeURIComponent(token) } : {};
-    };
-
-    // All product API calls share one refresh promise. This prevents concurrent
-    // 401 responses (for example, dashboard stats + creator list) from rotating
-    // the same refresh token twice and accidentally revoking the token family.
-    let refreshPromise = null;
-    let accessGeneration = 0;
-    let authTransition = false;
     let sessionSyncGeneration = 0;
-    let activeWorkspaceId = null;
-    const authChannel = "BroadcastChannel" in window
-        ? new BroadcastChannel("marquest-auth")
-        : null;
 
-    const broadcastSessionChange = () => {
-        authChannel?.postMessage({ type: "session-changed" });
-    };
-
-    const refreshSession = () => {
-        if (!refreshPromise) {
-            refreshPromise = fetch("/api/auth/refresh", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: csrfHeaders()
-            }).then((response) => {
-                if (!response.ok) throw new Error("Session refresh failed.");
-                accessGeneration += 1;
-                return response;
-            }).finally(() => {
-                refreshPromise = null;
-            });
-        }
-        return refreshPromise;
-    };
-
-    const request = async (url, options = {}) => {
-        const method = String(options.method || "GET").toUpperCase();
-        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-        // This is a consistency guard only; the server still trusts the verified JWT claim.
-        if (activeWorkspaceId && url.startsWith("/api/") && !url.startsWith("/api/auth/")) {
-            headers["x-marquest-workspace-id"] = activeWorkspaceId;
-        }
-        const csrfToken = readCookie("mq_csrf");
-        if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
-            headers["x-csrf-token"] ||= decodeURIComponent(csrfToken);
-        }
-
-        const send = () => fetch(url, {
-            ...options,
-            credentials: "same-origin",
-            headers
-        });
-
-        const generationAtStart = accessGeneration;
-        let response = await send();
-
-        // Auth endpoints manage their own failures to avoid refresh recursion.
-        if (response.status === 401 && !url.startsWith("/api/auth/") && !authTransition) {
-            if (generationAtStart === accessGeneration) {
-                try {
-                    await refreshSession();
-                } catch {
-                    window.dispatchEvent(new CustomEvent("marquest:unauthorized"));
-                }
-            }
-
-            // Another concurrent request may already have refreshed the cookie.
-            if (generationAtStart !== accessGeneration) {
-                response = await send();
-            }
-        }
-
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.success === false) {
-            throw new Error(result.message || "Something went wrong. Please try again.");
-        }
-        return result;
-    };
-
-    // Existing feature modules use this shared request function.
-    window.marquestRequest = request;
-
-    const syncFromAnotherTab = async () => {
+    // Another tab may sign in or out because browser cookies are shared
+    // across tabs in one browser profile.
+    subscribeSessionChanges(async () => {
         const generation = ++sessionSyncGeneration;
+
         try {
             const result = await request("/api/auth/me");
             if (generation !== sessionSyncGeneration) return;
             showApp(result.data?.user);
         } catch {
-            // Login/logout messages are sent after the cookie update completes.
-            // Do not rotate refresh tokens here: every tab shares the same cookie.
             if (generation !== sessionSyncGeneration) return;
             showAuth("login");
-        }
-    };
-
-    authChannel?.addEventListener("message", (event) => {
-        if (event.data?.type === "session-changed") {
-            void syncFromAnotherTab();
         }
     });
 
@@ -149,7 +68,7 @@
 
     const showAuth = (nextMode = "register") => {
         // Do not leave the previous account's campaign cache in the hidden app.
-        activeWorkspaceId = null;
+        setActiveWorkspaceId(null);
         window.resetMarQuest?.();
         window.campaignsUI?.reset?.();
         mode = nextMode;
@@ -162,7 +81,7 @@
 
     const showApp = (user) => {
         // Every successful auth/refresh establishes the active account context.
-        activeWorkspaceId = user?.workspaceId ? String(user.workspaceId) : null;
+        setActiveWorkspaceId(user?.workspaceId);
         window.resetMarQuest?.();
         window.campaignsUI?.reset?.();
         authScreen.hidden = true;
@@ -246,15 +165,15 @@
     };
 
     const logout = async () => {
-        if (authTransition) return;
-        authTransition = true;
+        if (isAuthTransition()) return;
+        setAuthTransition(true);
         const logoutButton = document.getElementById("logoutButton");
         logoutButton.disabled = true;
         logoutButton.textContent = "Switching...";
 
         try {
             // Let an already-running refresh finish before revoking the latest token.
-            if (refreshPromise) await refreshPromise.catch(() => {});
+            await waitForRefresh();
             await request("/api/auth/logout", { method: "POST", headers: csrfHeaders() });
         } catch (error) {
             // Local cookies may already be invalid; always return to the sign-in screen.
@@ -264,7 +183,7 @@
             broadcastSessionChange();
             logoutButton.disabled = false;
             logoutButton.textContent = "Sign out";
-            authTransition = false;
+            setAuthTransition(false);
         }
     };
 
