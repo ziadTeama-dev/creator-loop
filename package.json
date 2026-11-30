@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "main": "src/app.mjs",
+  "main": "src/server.mjs",
   "scripts": {
-    "start": "node ./src/app.mjs",
-    "dev": "nodemon ./src/app.mjs",
+    "start": "node ./src/server.mjs",
+    "dev": "nodemon ./src/server.mjs",
+    "check": "node ./scripts/checkSyntax.mjs",
     "test": "node --test"
   },
   "author": "ziadTeama",
