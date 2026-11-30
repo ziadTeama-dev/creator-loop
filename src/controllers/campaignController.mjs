@@ -182,7 +182,7 @@ export const deleteCampaign = async (req, res, next) => {
         validateId(req.params.id);
         const campaign = await Campaign.findOne({ _id: req.params.id, workspaceId: req.user.workspaceId });
         if (!campaign) throw httpError(404, "Campaign not found.");
-        await Outreach.deleteMany({ campaign: campaign._id });
+        await Outreach.deleteMany({ campaign: campaign._id, workspaceId: req.user.workspaceId });
         await campaign.deleteOne();
         res.status(200).json({ success: true, message: "Campaign and its creator assignments were deleted." });
     } catch (error) {
