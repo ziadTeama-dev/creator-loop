@@ -13,6 +13,8 @@ const isOptionalHttpUrl = (value) => {
 
 const creatorSchema = new mongoose.Schema(
     {
+        // Records are isolated by workspace; null is only a temporary legacy default.
+        workspaceId: { type: mongoose.Schema.Types.ObjectId, ref: "Workspace", default: null, index: true },
         name: {
             type: String,
             required: [true, "Creator name is required."],
