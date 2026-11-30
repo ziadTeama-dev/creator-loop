@@ -83,10 +83,26 @@ const showToast = (message, type = "success") => {
 };
 
 const apiRequest = async (url, options = {}) => {
-    const response = await fetch(url, {
-        ...options,
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
-    });
+    const method = String(options.method || "GET").toUpperCase();
+    const csrfToken = document.cookie.split("; ").find((part) => part.startsWith("mq_csrf="))?.split("=")[1];
+    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+    if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
+        headers["x-csrf-token"] = decodeURIComponent(csrfToken);
+    }
+
+    // Access JWTs are short-lived. When one expires, rotate the refresh token
+    // once and retry the original API request without interrupting the user.
+    const send = () => fetch(url, { ...options, credentials: "same-origin", headers });
+    let response = await send();
+    if (response.status === 401 && !url.startsWith("/api/auth/") && !options.__retried) {
+        const refreshResponse = await fetch("/api/auth/refresh", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "x-csrf-token": csrfToken ? decodeURIComponent(csrfToken) : "" }
+        }).catch(() => null);
+        if (refreshResponse?.ok) response = await send();
+        else window.dispatchEvent(new CustomEvent("marquest:unauthorized"));
+    }
 
     let result = {};
     try { result = await response.json(); } catch { result = {}; }
@@ -307,7 +323,7 @@ const submitCreatorForm = async (event) => {
         const url = isEditing ? API_BASE + "/" + encodeURIComponent(state.editingId) : API_BASE;
         await apiRequest(url, { method: isEditing ? "PATCH" : "POST", body: JSON.stringify(payload) });
         closeCreatorModal();
-        await fetchWorkspace();
+        await window.initializeMarQuest = fetchWorkspace;
         showToast(isEditing ? "Creator details updated." : "Creator added to your workspace.");
     } catch (error) {
         showToast(error.message, "error");
