@@ -10,6 +10,9 @@
         contacted: "Contacted",
         replied: "Replied"
     };
+    // Incremented whenever the authenticated account changes. Late responses
+    // from the previous account must never repopulate this in-memory cache.
+    let sessionGeneration = 0;
     const state = {
         campaigns: [],
         creators: [],
@@ -65,18 +68,21 @@
     ];
 
     const loadCampaigns = async () => {
+        const requestGeneration = sessionGeneration;
         state.loading = true;
         renderLoading();
         try {
             const response = await request(API);
+            if (requestGeneration !== sessionGeneration) return;
             state.campaigns = Array.isArray(response.data) ? response.data : [];
             state.loaded = true;
             renderList();
         } catch (error) {
+            if (requestGeneration !== sessionGeneration) return;
             renderError(error.message);
             notify(error.message, true);
         } finally {
-            state.loading = false;
+            if (requestGeneration === sessionGeneration) state.loading = false;
         }
     };
 
@@ -88,6 +94,21 @@
     const renderError = (message) => {
         root.innerHTML = '<section class="panel empty-state"><div class="empty-illustration">!</div><h3>Could not load campaigns</h3><p>' +
             escapeHtml(message) + '</p><button class="button button-primary" type="button" data-campaign-retry>Try again</button></section>';
+    };
+
+    // Clear user-scoped client state when a different account signs in or out.
+    const reset = () => {
+        sessionGeneration += 1;
+        state.campaigns = [];
+        state.creators = [];
+        state.loaded = false;
+        state.loading = false;
+        state.activeId = null;
+        state.detail = null;
+        state.search = "";
+        state.status = "all";
+        state.saving = false;
+        document.getElementById("campaignModal")?.remove();
     };
 
     const renderEmpty = (title, description, button = true) =>
@@ -318,12 +339,15 @@
     const openDetail = async (id) => {
         state.activeId = id;
         state.detail = null;
+        const requestGeneration = sessionGeneration;
         renderLoading();
         try {
             const response = await request(API + "/" + encodeURIComponent(id));
+            if (requestGeneration !== sessionGeneration || String(state.activeId) !== String(id)) return;
             state.detail = response.data;
             renderDetail();
         } catch (error) {
+            if (requestGeneration !== sessionGeneration) return;
             state.activeId = null;
             notify(error.message, true);
             renderList();
@@ -442,5 +466,5 @@
         }
     });
 
-    window.campaignsUI = { render, reload: loadCampaigns };
+    window.campaignsUI = { render, reload: loadCampaigns, reset };
 })();
