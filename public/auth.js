@@ -146,13 +146,20 @@
     document.getElementById("logoutButton").addEventListener("click", logout);
     window.addEventListener("marquest:unauthorized", () => showAuth("login"));
 
-    // Bootstrap the existing workspace only after the API confirms a valid JWT.
+    // A refresh cookie can outlive the short access JWT. Try rotation before
+    // showing the sign-in screen, including after the user reloads the page.
     (async () => {
         try {
             const result = await request("/api/auth/me");
             showApp(result.data?.user);
         } catch {
-            showAuth("register");
+            try {
+                await request("/api/auth/refresh", { method: "POST", headers: csrfHeaders() });
+                const result = await request("/api/auth/me");
+                showApp(result.data?.user);
+            } catch {
+                showAuth("register");
+            }
         }
     })();
 })();
