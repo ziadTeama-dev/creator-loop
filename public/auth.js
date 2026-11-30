@@ -15,18 +15,71 @@
         return token ? { "x-csrf-token": decodeURIComponent(token) } : {};
     };
 
+    // All product API calls share one refresh promise. This prevents concurrent
+    // 401 responses (for example, dashboard stats + creator list) from rotating
+    // the same refresh token twice and accidentally revoking the token family.
+    let refreshPromise = null;
+    let accessGeneration = 0;
+
+    const refreshSession = () => {
+        if (!refreshPromise) {
+            refreshPromise = fetch("/api/auth/refresh", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: csrfHeaders()
+            }).then((response) => {
+                if (!response.ok) throw new Error("Session refresh failed.");
+                accessGeneration += 1;
+                return response;
+            }).finally(() => {
+                refreshPromise = null;
+            });
+        }
+        return refreshPromise;
+    };
+
     const request = async (url, options = {}) => {
-        const response = await fetch(url, {
+        const method = String(options.method || "GET").toUpperCase();
+        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+        const csrfToken = readCookie("mq_csrf");
+        if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
+            headers["x-csrf-token"] ||= decodeURIComponent(csrfToken);
+        }
+
+        const send = () => fetch(url, {
             ...options,
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+            headers
         });
+
+        const generationAtStart = accessGeneration;
+        let response = await send();
+
+        // Auth endpoints manage their own failures to avoid refresh recursion.
+        if (response.status === 401 && !url.startsWith("/api/auth/")) {
+            if (generationAtStart === accessGeneration) {
+                try {
+                    await refreshSession();
+                } catch {
+                    window.dispatchEvent(new CustomEvent("marquest:unauthorized"));
+                }
+            }
+
+            // Another concurrent request may already have refreshed the cookie.
+            if (generationAtStart !== accessGeneration) {
+                response = await send();
+            }
+        }
+
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result.success === false) {
             throw new Error(result.message || "Something went wrong. Please try again.");
         }
         return result;
     };
+
+    // Existing feature modules use this shared request function.
+    window.marquestRequest = request;
 
     const renderForm = () => {
         const registering = mode === "register";
