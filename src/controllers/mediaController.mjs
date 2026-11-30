@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import { creator as Creator } from "../model/creator.mjs";
 import { Outreach } from "../model/outreach.mjs";
-import { Outreach } from "../model/outreach.mjs";
 
 const VALID_STATUSES = ["not_contacted", "contacted", "replied"];
 const EDITABLE_FIELDS = ["name", "email", "instagramUrl", "youtubeUrl", "tiktokUrl", "notes"];
