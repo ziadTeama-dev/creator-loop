@@ -8,6 +8,7 @@ import apiRouter from "./routers/index.mjs";
 import legacyCreatorRouter from "./routers/legacyCreatorRouter.mjs";
 import { notFound } from "./middleware/notFound.mjs";
 import { errorHandler } from "./middleware/errorHandler.mjs";
+import { authenticateAccessToken, csrfProtection, verifyRequestOrigin } from "./middleware/auth.mjs";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.resolve(currentDirectory, "../public");
@@ -35,7 +36,13 @@ export const createApp = () => {
     app.use("/api", apiRouter);
 
     // Keep the original endpoints working for existing clients.
-    app.use("/Creators", legacyCreatorRouter);
+    app.use(
+        "/Creators",
+        verifyRequestOrigin,
+        authenticateAccessToken,
+        csrfProtection,
+        legacyCreatorRouter
+    );
 
     // Static frontend files are served only after API routing.
     app.use(express.static(publicDirectory));
