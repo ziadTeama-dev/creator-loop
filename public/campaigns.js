@@ -8,7 +8,6 @@ import { createCampaignViews } from "./js/campaigns/views.js";
 (() => {
     const root = document.getElementById("pageContent");
     const heading = document.getElementById("pageHeading");
-    const toastRegion = document.getElementById("toastRegion");
     const API = "/api/campaigns";
     const CREATOR_API = "/api/creators";
     const CAMPAIGN_STATUSES = ["draft", "active", "completed", "archived"];
