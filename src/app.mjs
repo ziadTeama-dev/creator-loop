@@ -1,10 +1,15 @@
 import "dotenv/config";
 import express from "express";
+import cookieParser from "cookie-parser";
+import passport from "./config/passport.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connection_mongo } from "./model/model.mjs";
 import creatorRouter from "./routers/creatorRouter.mjs";
 import campaignRouter from "./routers/campaignRouter.mjs";
+import authRouter from "./routers/authRouter.mjs";
+import { authenticateAccessToken, csrfProtection, verifyRequestOrigin } from "./middleware/auth.mjs";
+import { requirePermission } from "./middleware/authorization.mjs";
 import { addCreator, getCreators } from "./controllers/mediaController.mjs";
 
 const app = express();
@@ -15,17 +20,24 @@ const publicDirectory = path.resolve(currentDirectory, "../public");
 app.disable("x-powered-by");
 app.use(express.json({ limit: "20kb" }));
 app.use(express.urlencoded({ extended: false, limit: "20kb" }));
+app.use(cookieParser());
+app.use(passport.initialize());
 
 app.get("/api/health", (_req, res) => {
     res.status(200).json({ success: true, message: "MarQuest API is running." });
 });
 
-app.use("/api/creators", creatorRouter);
-app.use("/api/campaigns", campaignRouter);
+app.use("/api/auth", authRouter);
 
-// Keep the original prototype URLs working for existing clients.
-app.get("/Creators", getCreators);
-app.post("/Creators/Create", addCreator);
+// All product data routes require a valid access token and a valid CSRF token
+// for state-changing requests. Controllers additionally scope every DB query
+// to req.user.workspaceId to prevent cross-workspace access.
+app.use("/api/creators", verifyRequestOrigin, authenticateAccessToken, csrfProtection, creatorRouter);
+app.use("/api/campaigns", verifyRequestOrigin, authenticateAccessToken, csrfProtection, campaignRouter);
+
+// Legacy endpoints remain available, but are protected exactly like the new API.
+app.get("/Creators", verifyRequestOrigin, authenticateAccessToken, requirePermission("creators:read"), getCreators);
+app.post("/Creators/Create", verifyRequestOrigin, authenticateAccessToken, csrfProtection, requirePermission("creators:create"), addCreator);
 
 app.use(express.static(publicDirectory));
 
@@ -62,6 +74,9 @@ app.use((error, _req, res, _next) => {
 
 const startServer = async () => {
     try {
+        if (process.env.NODE_ENV === "production" && (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.length < 32)) {
+            throw new Error("JWT_ACCESS_SECRET must contain at least 32 characters in production.");
+        }
         await connection_mongo();
         app.listen(port, () => console.log("MarQuest is running at http://localhost:" + port));
     } catch {
