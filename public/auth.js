@@ -22,6 +22,7 @@
     let accessGeneration = 0;
     let authTransition = false;
     let sessionSyncGeneration = 0;
+    let activeWorkspaceId = null;
     const authChannel = "BroadcastChannel" in window
         ? new BroadcastChannel("marquest-auth")
         : null;
@@ -50,6 +51,10 @@
     const request = async (url, options = {}) => {
         const method = String(options.method || "GET").toUpperCase();
         const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+        // This is a consistency guard only; the server still trusts the verified JWT claim.
+        if (activeWorkspaceId && url.startsWith("/api/") && !url.startsWith("/api/auth/")) {
+            headers["x-marquest-workspace-id"] = activeWorkspaceId;
+        }
         const csrfToken = readCookie("mq_csrf");
         if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
             headers["x-csrf-token"] ||= decodeURIComponent(csrfToken);
@@ -144,6 +149,8 @@
 
     const showAuth = (nextMode = "register") => {
         // Do not leave the previous account's campaign cache in the hidden app.
+        activeWorkspaceId = null;
+        window.resetMarQuest?.();
         window.campaignsUI?.reset?.();
         mode = nextMode;
         authScreen.hidden = false;
@@ -155,6 +162,8 @@
 
     const showApp = (user) => {
         // Every successful auth/refresh establishes the active account context.
+        activeWorkspaceId = user?.workspaceId ? String(user.workspaceId) : null;
+        window.resetMarQuest?.();
         window.campaignsUI?.reset?.();
         authScreen.hidden = true;
         authScreen.setAttribute("aria-busy", "false");
