@@ -1,0 +1,40 @@
+import mongoose from "mongoose";
+import { creator } from "./creator.mjs";
+
+const outreachSchema = new mongoose.Schema(
+    {
+        campaign: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Campaign",
+            required: true,
+            index: true
+        },
+        creator: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: creator.modelName,
+            required: true
+        },
+        status: {
+            type: String,
+            enum: {
+                values: ["not_contacted", "contacted", "replied"],
+                message: "Campaign outreach status is invalid."
+            },
+            default: "not_contacted",
+            required: true
+        },
+        notes: {
+            type: String,
+            trim: true,
+            maxlength: [1200, "Campaign notes cannot exceed 1200 characters."],
+            default: ""
+        },
+        contactedAt: { type: Date, default: null },
+        repliedAt: { type: Date, default: null }
+    },
+    { timestamps: true }
+);
+
+outreachSchema.index({ campaign: 1, creator: 1 }, { unique: true });
+
+export const Outreach = mongoose.model("Outreach", outreachSchema);
