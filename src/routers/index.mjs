@@ -2,7 +2,6 @@ import { Router } from "express";
 import authRouter from "./authRouter.mjs";
 import creatorRouter from "./creatorRouter.mjs";
 import campaignRouter from "./campaignRouter.mjs";
-import legacyCreatorRouter from "./legacyCreatorRouter.mjs";
 import {
     authenticateAccessToken,
     csrfProtection,
@@ -21,8 +20,8 @@ apiRouter.get("/health", (_req, res) => {
 // Authentication has its own public/protected route rules.
 apiRouter.use("/auth", authRouter);
 
-// Product routes share the same security boundary. Fine-grained permissions
-// are applied inside each feature router before a controller is called.
+// Product routes share one security boundary. Fine-grained permissions live
+// inside each feature router, immediately before its controller handlers.
 apiRouter.use(
     "/creators",
     verifyRequestOrigin,
@@ -36,15 +35,6 @@ apiRouter.use(
     authenticateAccessToken,
     csrfProtection,
     campaignRouter
-);
-
-// Backward-compatible creator endpoints use the exact same security checks.
-apiRouter.use(
-    "/legacy-creators",
-    verifyRequestOrigin,
-    authenticateAccessToken,
-    csrfProtection,
-    legacyCreatorRouter
 );
 
 export default apiRouter;
