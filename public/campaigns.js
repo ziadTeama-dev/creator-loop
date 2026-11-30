@@ -1,3 +1,10 @@
+import {
+    escapeHtml,
+    formatDate,
+    safeExternalUrl,
+    showToast
+} from "./js/shared/ui.js";
+
 (() => {
     const root = document.getElementById("pageContent");
     const heading = document.getElementById("pageHeading");
@@ -25,36 +32,8 @@
         saving: false
     };
 
-    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-    }[character]));
-
-    const formatDate = (value) => {
-        if (!value) return "—";
-        const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? "—" :
-            new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date);
-    };
-
-    const safeUrl = (value) => {
-        if (!value) return "";
-        try {
-            const parsed = new URL(value);
-            return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "";
-        } catch {
-            return "";
-        }
-    };
-
-    const notify = (message, error = false) => {
-        const toast = document.createElement("div");
-        toast.className = "toast" + (error ? " toast-error" : "");
-        const text = document.createElement("span");
-        text.textContent = message;
-        toast.append(text);
-        toastRegion.append(toast);
-        window.setTimeout(() => toast.remove(), 3600);
-    };
+    const notify = (message, error = false) =>
+        showToast(message, error ? "error" : "success");
 
     // Campaign operations share the same refresh lock as the dashboard APIs.
     const request = (url, options = {}) => window.marquestRequest(url, options);
@@ -164,13 +143,13 @@
             ["Demo", campaign.demoUrl],
             ["Trailer", campaign.trailerUrl],
             ["Press kit", campaign.pressKitUrl]
-        ].map(([label, value]) => safeUrl(value) ? '<a href="' + escapeHtml(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + label + ' ↗</a>' : "").filter(Boolean).join("");
+        ].map(([label, value]) => safeExternalUrl(value) ? '<a href="' + escapeHtml(safeExternalUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + label + ' ↗</a>' : "").filter(Boolean).join("");
         const creatorRows = records.length ? records.map((record) => {
             const creator = record.creator;
             const platforms = [
-                safeUrl(creator.youtubeUrl) ? "YouTube" : "",
-                safeUrl(creator.instagramUrl) ? "Instagram" : "",
-                safeUrl(creator.tiktokUrl) ? "TikTok" : ""
+                safeExternalUrl(creator.youtubeUrl) ? "YouTube" : "",
+                safeExternalUrl(creator.instagramUrl) ? "Instagram" : "",
+                safeExternalUrl(creator.tiktokUrl) ? "TikTok" : ""
             ].filter(Boolean).join(", ") || "—";
             return '<tr><td><div class="table-creator"><div class="creator-avatar">' + escapeHtml(String(creator.name || "?").trim().split(/\s+/).map((part) => part[0]).slice(0,2).join("").toUpperCase()) + '</div><div class="table-creator-copy"><strong>' + escapeHtml(creator.name) + '</strong><span>' + escapeHtml(creator.email || "No email") + '</span></div></div></td>' +
                 '<td>' + escapeHtml(platforms) + '</td><td><select class="status-select status-' + escapeHtml(record.status) + '" data-outreach-status="' + escapeHtml(record._id) + '">' +
@@ -267,7 +246,7 @@
             return;
         }
         for (const field of ["steamUrl", "demoUrl", "trailerUrl", "pressKitUrl"]) {
-            if (payload[field] && !safeUrl(payload[field])) {
+            if (payload[field] && !safeExternalUrl(payload[field])) {
                 form.querySelector("[data-campaign-error]").textContent = "All links must use a valid HTTP or HTTPS URL.";
                 return;
             }
