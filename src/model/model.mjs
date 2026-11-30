@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import { creator } from "./creator.mjs";
+import { Campaign } from "./campaign.mjs";
+import { Outreach } from "./outreach.mjs";
 
 // Keep the original prototype database name so existing local data remains visible.
 const DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017/myapp";
@@ -62,6 +64,8 @@ export const connection_mongo = async () => {
     try {
         await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
         await migrateLegacyCreatorFields();
+        // Wait for the unique campaign/creator index before accepting API requests.
+        await Promise.all([Campaign.init(), Outreach.init()]);
         console.log("MongoDB connected successfully.");
     } catch (error) {
         console.error("MongoDB connection or migration failed:", error.message);
