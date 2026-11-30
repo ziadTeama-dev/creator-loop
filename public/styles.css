@@ -373,13 +373,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     min-height: 100vh;
     display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(420px, .95fr);
+    grid-template-areas: "story form";
     position: relative;
     overflow: hidden;
     background: #0c0f14;
 }
 .auth-screen[hidden] { display: none !important; }
+/* Keep the decorative layer out of the grid flow; otherwise it occupies column one. */
+.auth-noise {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
 .auth-story {
+    grid-area: story;
     position: relative;
+    z-index: 1;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -411,7 +421,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .auth-proof strong { color: #e3e8ed; font-size: 11px; }
 .auth-proof span { color: #7f8a99; font-size: 10px; }
 .auth-story-foot { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 12px; color: #657180; font-size: 8px; font-weight: 700; letter-spacing: 1.2px; }
-.auth-form-side { min-height: 100vh; position: relative; display: grid; place-items: center; padding: 55px clamp(28px,5vw,76px) 75px; background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.025), transparent 40%), #0c1016; }
+.auth-form-side { grid-area: form; z-index: 1; min-height: 100vh; position: relative; display: grid; place-items: center; padding: 55px clamp(28px,5vw,76px) 75px; background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.025), transparent 40%), #0c1016; }
 .auth-form-wrap { width: min(100%, 410px); }
 .auth-heading { margin-bottom: 30px; }
 .auth-heading .eyebrow { color: var(--accent); font-size: 9px; }
