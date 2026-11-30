@@ -23,7 +23,6 @@ const creatorModal = document.getElementById("creatorModal");
 const creatorForm = document.getElementById("creatorForm");
 const saveCreatorButton = document.getElementById("saveCreatorButton");
 const saveButtonText = document.getElementById("saveButtonText");
-const toastRegion = document.getElementById("toastRegion");
 const sidebar = document.getElementById("sidebar");
 const mobileScrim = document.getElementById("mobileScrim");
 const API_BASE = "/api/creators";
