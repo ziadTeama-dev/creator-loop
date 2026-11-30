@@ -82,35 +82,9 @@ const showToast = (message, type = "success") => {
     window.setTimeout(() => toast.remove(), 3600);
 };
 
-const apiRequest = async (url, options = {}) => {
-    const method = String(options.method || "GET").toUpperCase();
-    const csrfToken = document.cookie.split("; ").find((part) => part.startsWith("mq_csrf="))?.split("=")[1];
-    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-    if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
-        headers["x-csrf-token"] = decodeURIComponent(csrfToken);
-    }
-
-    // Access JWTs are short-lived. When one expires, rotate the refresh token
-    // once and retry the original API request without interrupting the user.
-    const send = () => fetch(url, { ...options, credentials: "same-origin", headers });
-    let response = await send();
-    if (response.status === 401 && !url.startsWith("/api/auth/") && !options.__retried) {
-        const refreshResponse = await fetch("/api/auth/refresh", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "x-csrf-token": csrfToken ? decodeURIComponent(csrfToken) : "" }
-        }).catch(() => null);
-        if (refreshResponse?.ok) response = await send();
-        else window.dispatchEvent(new CustomEvent("marquest:unauthorized"));
-    }
-
-    let result = {};
-    try { result = await response.json(); } catch { result = {}; }
-
-    if (!response.ok || result.success === false) {
-        throw new Error(result.message || "The request could not be completed.");
-    }
-    return result;
+const apiRequest = (url, options = {}) => {
+    // Auth owns cookie handling and refresh synchronization for all app modules.
+    return window.marquestRequest(url, options);
 };
 
 const fetchWorkspace = async () => {
