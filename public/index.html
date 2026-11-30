@@ -16,7 +16,7 @@
 </head>
 <body>
     <!-- Local email/password authentication lives inside the product's own UI. -->
-    <main class="auth-screen" id="authScreen">
+    <main class="auth-screen" id="authScreen" aria-busy="true">
         <div class="auth-noise" aria-hidden="true"></div>
         <section class="auth-story">
             <a class="brand auth-brand" href="/" aria-label="MarQuest home">
@@ -40,8 +40,8 @@
                     <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
                     <span class="brand-name">marquest<span class="brand-period">.</span></span>
                 </div>
-                <div class="auth-heading"><span class="eyebrow" id="authEyebrow">GET STARTED</span><h2 id="authTitle">Create your workspace</h2><p id="authSubtitle">Your next great collaboration starts here.</p></div>
-                <div id="authFormMount"></div>
+                <div class="auth-heading"><span class="eyebrow" id="authEyebrow">SESSION</span><h2 id="authTitle">Restoring your workspace</h2><p id="authSubtitle">Checking your sign-in status...</p></div>
+                <div id="authFormMount"><div class="auth-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><span>Securely checking your session</span></div></div>
                 <p class="auth-legal">By continuing, you agree to use MarQuest responsibly and keep your account secure.</p>
                 <div class="auth-error" id="authError" role="alert" aria-live="polite"></div>
             </div>
@@ -55,6 +55,11 @@
                 <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
                 <span class="brand-name">marquest<span class="brand-period">.</span></span>
             </a>
+            <div class="workspace-identity" aria-label="Current workspace">
+                <span class="workspace-identity-label">ACTIVE WORKSPACE</span>
+                <strong id="sidebarWorkspaceName">Your workspace</strong>
+                <span class="workspace-identity-note">Private workspace</span>
+            </div>
             <div class="sidebar-section-label">WORKSPACE</div>
             <nav class="primary-nav" aria-label="Main navigation">
                 <button class="nav-link is-active" type="button" data-nav="overview">

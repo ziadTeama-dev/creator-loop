@@ -21,15 +21,22 @@ const httpError = (statusCode, message) => {
     return error;
 };
 
-const safeUser = (user) => ({
+const safeUser = (user, workspaceName = "Your workspace") => ({
     id: String(user._id),
     name: user.name,
     email: user.email,
     role: user.role,
-    workspaceId: String(user.workspaceId)
+    workspaceId: String(user.workspaceId),
+    workspaceName
 });
 
+const getWorkspaceName = async (workspaceId) => {
+    const workspace = await Workspace.findById(workspaceId).select("name").lean();
+    return workspace?.name || "Your workspace";
+};
+
 const createSession = async (user, req, res, statusCode = 200) => {
+    const workspaceName = await getWorkspaceName(user.workspaceId);
     const refreshToken = createRefreshToken();
     const now = new Date();
 
@@ -49,7 +56,7 @@ const createSession = async (user, req, res, statusCode = 200) => {
     return res.status(statusCode).json({
         success: true,
         message: statusCode === 201 ? "Your MarQuest workspace is ready." : "Signed in successfully.",
-        data: { user: safeUser(user), accessTokenExpiresInMs: ACCESS_TOKEN_MAX_AGE_MS }
+        data: { user: safeUser(user, workspaceName), accessTokenExpiresInMs: ACCESS_TOKEN_MAX_AGE_MS }
     });
 };
 
@@ -170,6 +177,7 @@ export const refreshSession = async (req, res, next) => {
             return res.status(401).json({ success: false, message: "This account is no longer active." });
         }
 
+        const workspaceName = await getWorkspaceName(user.workspaceId);
         const nextRefreshToken = createRefreshToken();
         const nextSession = await AuthSession.create({
             userId: user._id,
@@ -198,7 +206,7 @@ export const refreshSession = async (req, res, next) => {
 
         setAuthCookies(res, createAccessToken(user), nextRefreshToken);
         setCsrfCookie(res, req.cookies?.mq_csrf);
-        return res.status(200).json({ success: true, data: { user: safeUser(user) } });
+        return res.status(200).json({ success: true, data: { user: safeUser(user, workspaceName) } });
     } catch (error) {
         return next(error);
     }
@@ -221,5 +229,14 @@ export const logout = async (req, res, next) => {
     }
 };
 
-export const getCurrentUser = (req, res) =>
-    res.status(200).json({ success: true, data: { user: req.user } });
+export const getCurrentUser = async (req, res, next) => {
+    try {
+        const workspaceName = await getWorkspaceName(req.user.workspaceId);
+        return res.status(200).json({
+            success: true,
+            data: { user: safeUser(req.user, workspaceName) }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};

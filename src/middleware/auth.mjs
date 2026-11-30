@@ -37,6 +37,16 @@ export const authenticateAccessToken = (req, res, next) => {
             return res.status(401).json({ success: false, message: "Your session is invalid. Please sign in again." });
         }
 
+        // Prevent a stale tab from sending an old workspace's UI action with
+        // a different account's shared browser cookie after another tab signs in.
+        const expectedWorkspaceId = req.get("x-marquest-workspace-id");
+        if (expectedWorkspaceId && expectedWorkspaceId !== String(payload.workspaceId)) {
+            return res.status(409).json({
+                success: false,
+                message: "Your active account changed in another tab. Reload your workspace and try again."
+            });
+        }
+
         req.user = {
             id: payload.sub,
             _id: payload.sub,
