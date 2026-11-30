@@ -31,7 +31,7 @@ export const errorHandler = (error, _req, res, _next) => {
             success: false,
             message: duplicateEmail
                 ? "An account with this email already exists."
-                : "A record with this unique value already exists."
+                : "A creator with this unique value already exists."
         });
     }
 
