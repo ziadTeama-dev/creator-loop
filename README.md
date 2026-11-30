@@ -77,3 +77,26 @@ The original prototype used creatorname, creatorinstegram, and creatoremail. On 
 ## Tests
 
 Run npm test. The project uses Node's built-in test runner.
+
+## Campaign management
+
+Campaigns organize outreach for a specific game promotion. Existing creator profiles can be assigned to multiple campaigns. Each assignment is stored separately as an Outreach record, so changing a campaign-specific status or note never modifies the creator's global status.
+
+Campaign fields include name, game name, genre, description, goal, status, start/end dates, and Steam/demo/trailer/press-kit URLs. Campaign status values are `draft`, `active`, `completed`, and `archived`.
+
+### Campaign API
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/campaigns` | List campaigns with creator-count and outreach statistics. Supports `q` and `status`. |
+| POST | `/api/campaigns` | Create a campaign. |
+| GET | `/api/campaigns/:id` | Get campaign details, assigned creators, and statistics. |
+| PATCH | `/api/campaigns/:id` | Update campaign fields. |
+| DELETE | `/api/campaigns/:id` | Delete a campaign and its assignments; creator profiles remain. |
+| POST | `/api/campaigns/:id/creators` | Assign existing creators using `{ "creatorIds": ["..."] }`. |
+| PATCH | `/api/campaigns/:id/creators/:outreachId` | Update campaign-specific `status` and/or `notes`. |
+| DELETE | `/api/campaigns/:id/creators/:outreachId` | Remove an assignment without deleting the creator. |
+
+The Outreach collection has a unique compound index on `campaign + creator`. The application waits for this index to be initialized before starting its HTTP listener. Deleting a creator also removes that creator's campaign assignments so campaign counts do not include dangling records.
+
+Run `npm test` to run the creator and campaign schema tests. Campaign tests validate schema rules and index definition; they do not replace integration tests against a live MongoDB instance.
