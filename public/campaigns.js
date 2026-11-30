@@ -53,32 +53,8 @@
         window.setTimeout(() => toast.remove(), 3600);
     };
 
-    const request = async (url, options = {}) => {
-        const method = String(options.method || "GET").toUpperCase();
-        const csrfToken = document.cookie.split("; ").find((part) => part.startsWith("mq_csrf="))?.split("=")[1];
-        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-        if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
-            headers["x-csrf-token"] = decodeURIComponent(csrfToken);
-        }
-
-        const send = () => fetch(url, { ...options, credentials: "same-origin", headers });
-        let response = await send();
-        if (response.status === 401 && !url.startsWith("/api/auth/") && !options.__retried) {
-            const refreshed = await fetch("/api/auth/refresh", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "x-csrf-token": csrfToken ? decodeURIComponent(csrfToken) : "" }
-            }).catch(() => null);
-            if (refreshed?.ok) response = await send();
-            else window.dispatchEvent(new CustomEvent("marquest:unauthorized"));
-        }
-        let result = {};
-        try { result = await response.json(); } catch { result = {}; }
-        if (!response.ok || result.success === false) {
-            throw new Error(result.message || "The request could not be completed.");
-        }
-        return result;
-    };
+    // Campaign operations share the same refresh lock as the dashboard APIs.
+    const request = (url, options = {}) => window.marquestRequest(url, options);
 
     const statusLabel = (status) => String(status || "draft").replaceAll("_", " ");
     const getStats = (stats = {}) => [
