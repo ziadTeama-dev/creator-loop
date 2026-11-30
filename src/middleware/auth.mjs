@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 // Production must always provide a strong secret through environment config.
 export const getAccessTokenSecret = () => {
     const configuredSecret = process.env.JWT_ACCESS_SECRET;
-    if (configuredSecret && configuredSecret.length >= 32) return configuredSecret;
+    if (configuredSecret && configuredSecret.length >= 32 && !/replace-with|change-me|example|your-secret/i.test(configuredSecret)) return configuredSecret;
 
     if (process.env.NODE_ENV === "production") {
         throw new Error("JWT_ACCESS_SECRET must contain at least 32 characters in production.");
