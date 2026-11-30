@@ -129,6 +129,8 @@
         document.getElementById("sidebarUserRole").textContent = (user?.role || "member") + " account";
         document.getElementById("topbarAvatar").textContent = initials;
         document.getElementById("topbarAvatar").title = user?.email || name;
+        const sidebarAvatar = document.querySelector(".profile-avatar");
+        if (sidebarAvatar) sidebarAvatar.textContent = initials;
         window.initializeMarQuest?.();
     };
 
