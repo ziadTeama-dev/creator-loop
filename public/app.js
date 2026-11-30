@@ -229,11 +229,12 @@ const renderPage = () => {
         button.classList.toggle("is-active", button.dataset.nav === state.page);
     });
     if (state.page === "creators") renderCreators();
+    else if (state.page === "campaigns" && window.campaignsUI) window.campaignsUI.render();
     else renderDashboard();
 };
 
 const setPage = (page) => {
-    state.page = page === "creators" ? "creators" : "overview";
+    state.page = ["creators", "campaigns"].includes(page) ? page : "overview";
     sidebar.classList.remove("is-open");
     mobileScrim.classList.remove("is-visible");
     renderPage();
