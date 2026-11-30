@@ -50,9 +50,11 @@ src/
 public/
   index.html
   main.js                 Browser module composition root
-  app.js                  Workspace and creator screen behavior
-  campaigns.js            Campaign screen behavior
+  app.js                  Workspace state and creator interactions
+  campaigns.js            Campaign API operations and event handling
   auth.js                 Registration, login, logout, and session UI
+  js/creators/views.js    Dashboard and creator-list rendering
+  js/campaigns/views.js   Campaign list, detail, and form rendering
   js/shared/
     apiClient.js          Shared fetch, CSRF, refresh, and workspace headers
     ui.js                 Escaping, dates, links, initials, and notifications
