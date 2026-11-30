@@ -5,7 +5,6 @@ import { AuthSession } from "../model/authSession.mjs";
 import {
     ACCESS_TOKEN_MAX_AGE_MS,
     REFRESH_TOKEN_MAX_AGE_MS,
-    REFRESH_TOKEN_TTL_DAYS,
     clearAuthCookies,
     createAccessToken,
     createRefreshToken,
