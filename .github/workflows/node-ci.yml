@@ -18,7 +18,6 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        # Sync package-lock.json after dependency changes, then install exact package.json ranges.
-        run: npm install
+        run: npm ci
       - name: Run tests
         run: npm test
