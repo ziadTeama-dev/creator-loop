@@ -20,6 +20,15 @@
     // the same refresh token twice and accidentally revoking the token family.
     let refreshPromise = null;
     let accessGeneration = 0;
+    let authTransition = false;
+    let sessionSyncGeneration = 0;
+    const authChannel = "BroadcastChannel" in window
+        ? new BroadcastChannel("marquest-auth")
+        : null;
+
+    const broadcastSessionChange = () => {
+        authChannel?.postMessage({ type: "session-changed" });
+    };
 
     const refreshSession = () => {
         if (!refreshPromise) {
@@ -56,7 +65,7 @@
         let response = await send();
 
         // Auth endpoints manage their own failures to avoid refresh recursion.
-        if (response.status === 401 && !url.startsWith("/api/auth/")) {
+        if (response.status === 401 && !url.startsWith("/api/auth/") && !authTransition) {
             if (generationAtStart === accessGeneration) {
                 try {
                     await refreshSession();
@@ -81,6 +90,26 @@
     // Existing feature modules use this shared request function.
     window.marquestRequest = request;
 
+    const syncFromAnotherTab = async () => {
+        const generation = ++sessionSyncGeneration;
+        try {
+            const result = await request("/api/auth/me");
+            if (generation !== sessionSyncGeneration) return;
+            showApp(result.data?.user);
+        } catch {
+            // Login/logout messages are sent after the cookie update completes.
+            // Do not rotate refresh tokens here: every tab shares the same cookie.
+            if (generation !== sessionSyncGeneration) return;
+            showAuth("login");
+        }
+    };
+
+    authChannel?.addEventListener("message", (event) => {
+        if (event.data?.type === "session-changed") {
+            void syncFromAnotherTab();
+        }
+    });
+
     const renderForm = () => {
         const registering = mode === "register";
         document.getElementById("authEyebrow").textContent = registering ? "GET STARTED" : "WELCOME BACK";
@@ -100,6 +129,7 @@
                 ${registering ? '<p class="auth-password-note"><span>✳</span> Use at least 10 characters. Your password is securely hashed before it is stored.</p>' : ""}
                 <button class="auth-submit" type="submit"><span>${registering ? "Create workspace" : "Sign in"}</span><b>↗</b></button>
             </form>
+            ${registering ? "" : '<p class="auth-account-note">One browser profile can be signed into one MarQuest account at a time. Use a separate browser profile or private window to keep another account open.</p>'}
             <div class="auth-switch"><span>${registering ? "Already have a workspace?" : "New to MarQuest?"}</span><button type="button" id="authModeToggle">${registering ? "Sign in" : "Create an account"}</button></div>
         `;
 
@@ -117,6 +147,7 @@
         window.campaignsUI?.reset?.();
         mode = nextMode;
         authScreen.hidden = false;
+        authScreen.setAttribute("aria-busy", "false");
         appShell.hidden = true;
         errorBox.textContent = "";
         renderForm();
@@ -126,7 +157,9 @@
         // Every successful auth/refresh establishes the active account context.
         window.campaignsUI?.reset?.();
         authScreen.hidden = true;
+        authScreen.setAttribute("aria-busy", "false");
         appShell.hidden = false;
+        document.getElementById("sidebarWorkspaceName").textContent = user?.workspaceName || "Your workspace";
         const name = user?.name || "MarQuest User";
         const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || "").join("") || "M";
         document.getElementById("sidebarUserName").textContent = name;
@@ -183,6 +216,7 @@
                 body: JSON.stringify({ ...payload, email, password })
             });
             showApp(result.data?.user);
+            broadcastSessionChange();
         } catch (error) {
             errorBox.textContent = error.message;
         } finally {
@@ -193,13 +227,26 @@
     };
 
     const logout = async () => {
+        if (authTransition) return;
+        authTransition = true;
+        const logoutButton = document.getElementById("logoutButton");
+        logoutButton.disabled = true;
+        logoutButton.textContent = "Switching...";
+
         try {
+            // Let an already-running refresh finish before revoking the latest token.
+            if (refreshPromise) await refreshPromise.catch(() => {});
             await request("/api/auth/logout", { method: "POST", headers: csrfHeaders() });
         } catch (error) {
             // Local cookies may already be invalid; always return to the sign-in screen.
             console.warn("Sign-out request could not be completed:", error.message);
+        } finally {
+            showAuth("login");
+            broadcastSessionChange();
+            logoutButton.disabled = false;
+            logoutButton.textContent = "Sign out";
+            authTransition = false;
         }
-        showAuth("login");
     };
 
     document.getElementById("logoutButton").addEventListener("click", logout);
@@ -207,18 +254,23 @@
 
     // A refresh cookie can outlive the short access JWT. Try rotation before
     // showing the sign-in screen, including after the user reloads the page.
-    (async () => {
+    const restoreSession = async () => {
+        const generation = ++sessionSyncGeneration;
         try {
-            const result = await request("/api/auth/me");
+            let result;
+            try {
+                result = await request("/api/auth/me");
+            } catch {
+                await request("/api/auth/refresh", { method: "POST", headers: csrfHeaders() });
+                result = await request("/api/auth/me");
+            }
+            if (generation !== sessionSyncGeneration) return;
             showApp(result.data?.user);
         } catch {
-            try {
-                await request("/api/auth/refresh", { method: "POST", headers: csrfHeaders() });
-                const result = await request("/api/auth/me");
-                showApp(result.data?.user);
-            } catch {
-                showAuth("register");
-            }
+            if (generation !== sessionSyncGeneration) return;
+            showAuth("register");
         }
-    })();
+    };
+
+    void restoreSession();
 })();
