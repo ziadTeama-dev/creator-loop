@@ -6,7 +6,7 @@ import { User } from "../src/model/user.mjs";
 import { Workspace } from "../src/model/workspace.mjs";
 import { AuthSession } from "../src/model/authSession.mjs";
 import { hasPermission, ROLE_PERMISSIONS } from "../src/middleware/authorization.mjs";
-import { createAccessToken, hashPassword, verifyPassword } from "../src/services/authService.mjs";
+import { createAccessToken, hashPassword, verifyPassword, setCsrfCookie } from "../src/services/authService.mjs";
 import { authenticateAccessToken, csrfProtection } from "../src/middleware/auth.mjs";
 
 // Use a test-only key so the unit tests never depend on a developer's local .env.
@@ -117,6 +117,45 @@ test("access middleware rejects missing tokens and accepts valid workspace claim
     assert.equal(calledNext, true);
     assert.equal(request.user.id, userId);
     assert.equal(request.user.workspaceId, workspaceId);
+});
+
+test("CSRF cookie keeps its value when a refresh session is renewed", () => {
+    let cookieName;
+    let cookieValue;
+    let cookieOptions;
+    const response = {
+        cookie(name, value, options) {
+            cookieName = name;
+            cookieValue = value;
+            cookieOptions = options;
+        }
+    };
+
+    const existingToken = "a".repeat(64);
+    setCsrfCookie(response, existingToken);
+
+    assert.equal(cookieName, "mq_csrf");
+    assert.equal(cookieValue, existingToken);
+    assert.equal(cookieOptions.maxAge, 30 * 24 * 60 * 60 * 1000);
+});
+
+test("Bearer-authenticated API clients do not need browser CSRF cookies", () => {
+    const response = {
+        statusCode: null,
+        body: null,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; }
+    };
+    let calledNext = false;
+
+    csrfProtection({
+        method: "POST",
+        cookies: {},
+        get: (name) => name === "authorization" ? "Bearer api-client-token" : undefined
+    }, response, () => { calledNext = true; });
+
+    assert.equal(calledNext, true);
+    assert.equal(response.statusCode, null);
 });
 
 test("CSRF middleware blocks mismatched tokens on state-changing requests", () => {
