@@ -74,7 +74,7 @@ app.use((error, _req, res, _next) => {
 
 const startServer = async () => {
     try {
-        if (process.env.NODE_ENV === "production" && (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.length < 32)) {
+        if (process.env.NODE_ENV === "production" && (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.length < 32 || /replace-with|change-me|example|your-secret/i.test(process.env.JWT_ACCESS_SECRET))) {
             throw new Error("JWT_ACCESS_SECRET must contain at least 32 characters in production.");
         }
         await connection_mongo();
