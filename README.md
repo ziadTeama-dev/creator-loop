@@ -11,10 +11,11 @@ It helps you keep the creators you already know organized: save their contact de
 - Optional email, Instagram, YouTube, TikTok, and notes.
 - Outreach statuses: Not Contacted, Contacted, and Replied.
 - Contact and reply timestamps.
+- One-to-one creator email outreach with per-creator message history.
 - Search, status filtering, and sorting.
 - Responsive dark SaaS interface.
 
-MarQuest does not send emails, scrape creator profiles, or discover creators automatically.
+MarQuest sends individual outreach emails through a server-configured Resend account. It does not send bulk campaigns, scrape creator profiles, or discover creators automatically.
 
 ## Stack
 
@@ -90,6 +91,8 @@ For a normal run, use npm start.
 | JWT_ACCESS_SECRET | Production required | Random secret of at least 32 characters used to sign access JWTs. |
 | APP_ORIGIN | Recommended in production | Canonical public origin, for example `https://app.example.com`. |
 | COOKIE_SECURE | No | Set to `true` when cookies are served over HTTPS. Production enables Secure automatically. |
+| RESEND_API_KEY | Email sending | Server-side Resend API key. Never expose it to the browser or commit it. |
+| EMAIL_FROM | Email sending | Sender identity on a domain verified in Resend, for example `MarQuest <hello@example.com>`. |
 
 Never commit .env. The repository includes .env.example with placeholders only.
 
@@ -100,6 +103,8 @@ Never commit .env. The repository includes .env.example with placeholders only.
 | GET | /api/creators | List creators. Supports q, status, and sort query parameters. |
 | GET | /api/creators/stats | Get dashboard totals. |
 | GET | /api/creators/:id | Get one creator. |
+| GET | /api/creators/:id/emails | List the latest creator email messages. |
+| POST | /api/creators/:id/emails | Send a creator email with an `Idempotency-Key` header. |
 | POST | /api/creators | Create a creator. |
 | PATCH | /api/creators/:id | Update creator details or outreach status. |
 | DELETE | /api/creators/:id | Delete a creator. |
@@ -118,6 +123,33 @@ POST /api/creators accepts a JSON object with name, email, instagramUrl, youtube
 - replied: The creator has replied.
 
 Changing a creator to contacted records contactedAt. Changing to replied records both contactedAt and repliedAt. Moving back to not_contacted clears both timestamps.
+
+
+## Creator email outreach
+
+The Creators table includes an email action for records with a valid email address. The composer sends a personal, one-to-one message and stores its history against the creator and workspace.
+
+### Email provider setup
+
+1. Create a Resend account and add a sending domain you control.
+2. Publish the DNS records Resend provides and wait until the domain is verified in the Resend dashboard.
+3. Create a Resend API key with permission to send email.
+4. Add `RESEND_API_KEY` and `EMAIL_FROM` to the server's environment. The `EMAIL_FROM` address must belong to the verified domain.
+5. Restart the application and send a test message to an address you control.
+
+The sender identity is owned by the MarQuest deployment, not by each individual user. The signed-in user's account email is used as `Reply-To`, so replies go to that user. MarQuest does not sign in to, or send through, the user's personal Gmail/Outlook mailbox.
+
+### Delivery behavior
+
+- The email body is plain text in the composer and is safely escaped into the HTML email.
+- Every message is stored in the `EmailMessage` collection with its creator, workspace, sender, subject, content, provider ID, status, and timestamps.
+- The UI records provider acceptance, not guaranteed inbox delivery. Bounce/open/delivery events need provider webhooks and are not currently synchronized.
+- The creator's global outreach status changes to `contacted` only after the provider accepts the message.
+- Send requests use an idempotency key. Retrying the same draft reuses its key to reduce duplicate sends; Resend documents a 24-hour key window.
+- The application limits each account to 20 send attempts per hour in this single-instance MVP. A multi-instance deployment should move this limiter to a shared store.
+- Only users with the `creators:email` permission can send. Creator history is workspace-scoped.
+
+Only contact creators where you have an appropriate basis to do so. Respect opt-out requests and applicable anti-spam/privacy requirements. A dedicated unsubscribe and suppression workflow is a future feature.
 
 ## Local authentication and authorization
 
