@@ -36,7 +36,7 @@ test("permission guard rejects unauthenticated requests with 401", () => {
 });
 
 test("permission guard allows a member to read, create, and update creators", () => {
-    for (const permission of ["creators:read", "creators:create", "creators:update"]) {
+    for (const permission of ["creators:read", "creators:create", "creators:update", "creators:email"]) {
         const { res, nextCalled } = runGuard(permission, { id: "member-1", role: "member" });
 
         assert.equal(res.statusCode, null, permission);
