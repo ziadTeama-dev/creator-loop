@@ -289,9 +289,17 @@ const submitCreatorEmail = async (event) => {
         emailIdempotencyKey = null;
         emailIdempotencyPayload = null;
         form.elements.message.value = "";
-        await refreshCreatorEmailHistory(creatorId);
-        await fetchWorkspace();
+
+        // Provider acceptance is the send result. Refresh failures must not make
+        // a successfully accepted email look unsent and invite a duplicate retry.
         showToast(response.message || "Email accepted by provider.");
+
+        try {
+            await refreshCreatorEmailHistory(creatorId);
+            await fetchWorkspace();
+        } catch {
+            showToast("The email was accepted, but the latest history could not be refreshed.", "error");
+        }
     } catch (error) {
         errorBox.textContent = error.message;
         showToast(error.message, "error");
