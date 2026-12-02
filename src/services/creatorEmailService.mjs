@@ -7,6 +7,7 @@ import { assertObjectId } from "../utils/requestValidation.mjs";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const STALE_PENDING_WINDOW_MS = 2 * 60 * 1000;
 const MAX_HISTORY_ITEMS = 50;
 
 const normalizeText = (value) => typeof value === "string" ? value.trim() : "";
@@ -26,12 +27,12 @@ const getCreatorForEmail = async (creatorId, workspaceId) => {
     const creator = await Creator.findOne({ _id: creatorId, workspaceId });
     if (!creator) throw new HttpError(404, "Creator not found.");
 
-    assertEmail(creator.email, "creator");
     return creator;
 };
 
 const toHistoryItem = (message) => ({
     id: String(message._id),
+    idempotencyKey: message.idempotencyKey,
     recipientEmail: message.recipientEmail,
     replyToEmail: message.replyToEmail,
     subject: message.subject,
@@ -116,6 +117,7 @@ export const sendCreatorEmail = async ({
     assertEmail(sender?.email, "account");
 
     const creator = await getCreatorForEmail(creatorId, workspaceId);
+    assertEmail(creator.email, "creator");
     const payloadMatches = (existing) =>
         existing.creator.equals(creator._id) &&
         existing.senderUser.equals(sender.id) &&
@@ -137,7 +139,29 @@ export const sendCreatorEmail = async ({
         }
 
         if (emailRecord.status === "pending") {
-            throw new HttpError(409, "This email is already being processed. Refresh the history before retrying.");
+            const lastAttempt = emailRecord.lastAttemptAt || emailRecord.updatedAt || emailRecord.createdAt;
+            if (Date.now() - new Date(lastAttempt).getTime() < STALE_PENDING_WINDOW_MS) {
+                throw new HttpError(409, "This email is already being processed. Refresh the history before retrying.");
+            }
+            if (Date.now() - new Date(emailRecord.createdAt).getTime() > IDEMPOTENCY_WINDOW_MS) {
+                throw new HttpError(409, "The send result is still pending beyond the provider retry window. Check the email provider dashboard before sending again.");
+            }
+
+            // Recover a request interrupted by a server restart. The same provider
+            // idempotency key is reused, so an already accepted message is not resent.
+            emailRecord = await EmailMessage.findOneAndUpdate(
+                {
+                    _id: emailRecord._id,
+                    status: "pending",
+                    lastAttemptAt: emailRecord.lastAttemptAt
+                },
+                { $set: { lastAttemptAt: new Date() } },
+                { new: true }
+            );
+
+            if (!emailRecord) {
+                throw new HttpError(409, "This email is being retried by another request. Refresh the history.");
+            }
         }
 
         if (Date.now() - emailRecord.createdAt.getTime() > IDEMPOTENCY_WINDOW_MS) {
@@ -191,36 +215,45 @@ export const sendCreatorEmail = async ({
         }
     }
 
+    let providerResult;
+
     try {
-        const providerResult = await sendWithResend({
+        providerResult = await sendWithResend({
             to: emailRecord.recipientEmail,
             replyTo: emailRecord.replyToEmail,
             subject: emailRecord.subject,
             text: emailRecord.messageText,
             html: buildOutreachEmailHtml(emailRecord.messageText, sender.name),
-            idempotencyKey: emailRecord.idempotencyKey
+            idempotencyKey: "marquest-" + workspaceId + "-" + emailRecord.idempotencyKey
         });
-
-        emailRecord.status = "sent";
-        emailRecord.providerMessageId = providerResult.id;
-        emailRecord.sentAt = new Date();
-        emailRecord.failureReason = "";
-        await emailRecord.save();
-
-        // The creator-level status changes only after the provider accepts the email.
-        await markCreatorContacted(creator);
-
-        return {
-            message: toHistoryItem({
-                ...emailRecord.toObject(),
-                senderUser: { name: sender.name, email: sender.email }
-            }),
-            duplicate: false
-        };
     } catch (error) {
         emailRecord.status = "failed";
-        emailRecord.failureReason = String(error.message || "Email delivery failed.").slice(0, 500);
+        emailRecord.failureReason = String(error.message || "Email send failed.").slice(0, 500);
         await emailRecord.save();
         throw error;
     }
+
+    // Persist provider acceptance separately from local Creator status. If the
+    // second write fails, we must never downgrade an accepted email to "failed".
+    emailRecord.status = "sent";
+    emailRecord.providerMessageId = providerResult.id;
+    emailRecord.sentAt = new Date();
+    emailRecord.failureReason = "";
+    await emailRecord.save();
+
+    try {
+        await markCreatorContacted(creator);
+    } catch (error) {
+        // The accepted email remains sent. The activity log is authoritative;
+        // status can be repaired independently without attempting another send.
+        console.error("Email accepted, but creator status could not be updated:", error.message);
+    }
+
+    return {
+        message: toHistoryItem({
+            ...emailRecord.toObject(),
+            senderUser: { name: sender.name, email: sender.email }
+        }),
+        duplicate: false
+    };
 };
