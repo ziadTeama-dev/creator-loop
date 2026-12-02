@@ -5,6 +5,7 @@ import { Outreach } from "../model/outreach.mjs";
 import { User } from "../model/user.mjs";
 import { Workspace } from "../model/workspace.mjs";
 import { AuthSession } from "../model/authSession.mjs";
+import { EmailMessage } from "../model/emailMessage.mjs";
 
 // Keep the prototype database name so existing installations retain their data.
 const DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017/myapp";
@@ -119,7 +120,8 @@ export const connectDatabase = async () => {
         Outreach.init(),
         User.init(),
         Workspace.init(),
-        AuthSession.init()
+        AuthSession.init(),
+        EmailMessage.init()
     ]);
 
     console.log("MongoDB connected and model indexes are ready.");
