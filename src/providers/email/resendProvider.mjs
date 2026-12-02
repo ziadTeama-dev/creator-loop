@@ -41,7 +41,7 @@ export const sendWithResend = async ({
             body: JSON.stringify({
                 from,
                 to: [to],
-                reply_to: [replyTo],
+                reply_to: replyTo,
                 subject,
                 text,
                 html
