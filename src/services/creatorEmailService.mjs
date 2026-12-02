@@ -47,10 +47,17 @@ const toHistoryItem = (message) => ({
 });
 
 const markCreatorContacted = async (creator) => {
-    if (creator.status === "not_contacted") {
-        creator.status = "contacted";
-        creator.contactedAt = creator.contactedAt ?? new Date();
+    if (creator.status !== "not_contacted") return;
+
+    creator.status = "contacted";
+    creator.contactedAt = creator.contactedAt ?? new Date();
+
+    try {
         await creator.save();
+    } catch (error) {
+        // Email acceptance is authoritative; a profile-status write must never
+        // turn an already accepted message into a failed email attempt.
+        console.error("Email was accepted, but creator status could not be updated:", error.message);
     }
 };
 
@@ -243,13 +250,7 @@ export const sendCreatorEmail = async ({
     emailRecord.failureReason = "";
     await emailRecord.save();
 
-    try {
-        await markCreatorContacted(creator);
-    } catch (error) {
-        // The accepted email remains sent. The activity log is authoritative;
-        // status can be repaired independently without attempting another send.
-        console.error("Email accepted, but creator status could not be updated:", error.message);
-    }
+    await markCreatorContacted(creator);
 
     return {
         message: toHistoryItem({
