@@ -84,6 +84,7 @@ export const createCreatorViews = ({
                 '<option value="replied"' + (status === "replied" ? " selected" : "") + '>Replied</option>' +
             '</select></td><td class="date-cell">' + formatDate(creator.createdAt) + '</td>' +
             '<td><div class="row-actions"><button class="action-button" type="button" data-edit-id="' + id + '" aria-label="Edit ' + escapeHtml(creator.name) + '" title="Edit">' + icon("edit") + '</button>' +
+            '<button class="action-button email-action" type="button" data-email-open="' + id + '" aria-label="Email ' + escapeHtml(creator.name) + '" title="' + (creator.email ? "Send email" : "Add an email address first") + '"' + (creator.email ? "" : " disabled") + '>✉</button>' +
             '<button class="action-button action-delete" type="button" data-delete-id="' + id + '" aria-label="Delete ' + escapeHtml(creator.name) + '" title="Delete">' + icon("trash") + '</button></div></td></tr>';
     };
     
