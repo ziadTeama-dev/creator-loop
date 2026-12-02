@@ -1,4 +1,4 @@
-import { escapeHtml, showToast } from "./js/shared/ui.js";
+import { escapeHtml, formatDate, showToast } from "./js/shared/ui.js";
 import { createCreatorViews } from "./js/creators/views.js";
 
 const state = {
@@ -22,6 +22,7 @@ const sidebar = document.getElementById("sidebar");
 const mobileScrim = document.getElementById("mobileScrim");
 const API_BASE = "/api/creators";
 let workspaceLoadGeneration = 0;
+let activeEmailHistory = [];
 
 const STATUS_LABELS = {
     not_contacted: "Not Contacted",
@@ -173,6 +174,141 @@ const submitCreatorForm = async (event) => {
     }
 };
 
+/**
+ * Generate an idempotency key for one compose attempt. The same key is reused
+ * when the user retries an unchanged message after a network/provider error.
+ */
+const createEmailRequestKey = () => {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
+let emailIdempotencyKey = null;
+let emailIdempotencyPayload = null;
+
+const renderEmailHistory = (messages) => {
+    if (!messages.length) return '<div class="email-history-empty">No emails sent to this creator yet.</div>';
+
+    return messages.map((email) => {
+        const label = email.status === "sent" ? "Accepted by provider" : email.status === "pending" ? "Processing" : "Failed";
+        const statusClass = email.status === "sent" ? "is-sent" : email.status === "pending" ? "is-pending" : "is-failed";
+
+        return '<article class="email-history-item">' +
+            '<div class="email-history-top"><strong>' + escapeHtml(email.subject) + '</strong><span class="email-status ' + statusClass + '">' + label + '</span></div>' +
+            '<p>' + escapeHtml(email.messageText) + '</p>' +
+            '<div class="email-history-meta"><span>' + formatDate(email.sentAt || email.createdAt) + '</span><span>Reply-To: ' + escapeHtml(email.replyToEmail) + '</span></div>' +
+            (email.failureReason ? '<div class="email-failure">' + escapeHtml(email.failureReason) + '</div>' : '') +
+            (email.status === "failed" ? '<button class="text-link" type="button" data-email-retry="' + escapeHtml(email.id) + '">Load failed message to retry</button>' : '') +
+        '</article>';
+    }).join("");
+};
+
+const refreshCreatorEmailHistory = async (creatorId) => {
+    const response = await apiRequest(API_BASE + "/" + encodeURIComponent(creatorId) + "/emails");
+    activeEmailHistory = Array.isArray(response.data) ? response.data : [];
+    const history = document.getElementById("creatorEmailHistory");
+    if (history) history.innerHTML = renderEmailHistory(activeEmailHistory);
+};
+
+const openCreatorEmail = async (creatorId) => {
+    const creator = state.creators.find((item) => String(item._id) === String(creatorId));
+    if (!creator || !creator.email) {
+        showToast("Add a valid email address to this creator before sending.", "error");
+        return;
+    }
+
+    document.getElementById("creatorEmailModal")?.remove();
+    emailIdempotencyKey = null;
+    emailIdempotencyPayload = null;
+    activeEmailHistory = [];
+
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.id = "creatorEmailModal";
+    modal.innerHTML =
+        '<section class="creator-modal email-composer-modal" role="dialog" aria-modal="true" aria-labelledby="creatorEmailTitle">' +
+            '<div class="modal-header"><div><div class="eyebrow">CREATOR OUTREACH</div><h2 id="creatorEmailTitle">Email ' + escapeHtml(creator.name) + '</h2><p>Write a personal message and keep its history with this creator.</p></div><button class="icon-button" type="button" data-email-close aria-label="Close dialog">×</button></div>' +
+            '<div class="email-account-context"><span>To</span><strong>' + escapeHtml(creator.email) + '</strong><span>Replies go to ' + escapeHtml(document.querySelector(".app-shell")?.dataset.accountEmail || "your signed-in account") + '</span></div>' +
+            '<form id="creatorEmailForm" data-creator-id="' + escapeHtml(creator._id) + '" novalidate>' +
+                '<label class="field"><span>Subject</span><input name="subject" maxlength="180" required value="A quick note about ' + escapeHtml(creator.name) + '"></label>' +
+                '<label class="field"><span>Message</span><textarea name="message" rows="7" maxlength="10000" required placeholder="Hi ' + escapeHtml(creator.name) + ',"></textarea></label>' +
+                '<p class="email-sending-note">Sent through MarQuest’s verified sender. Sending means the provider accepted the message; inbox delivery is not guaranteed.</p>' +
+                '<div class="campaign-form-error" id="creatorEmailError" role="alert"></div>' +
+                '<div class="modal-footer"><span class="modal-required">One-to-one outreach</span><div class="modal-actions"><button class="button button-ghost" type="button" data-email-close>Close</button><button class="button button-primary" type="submit" id="sendCreatorEmailButton">Send email ↗</button></div></div>' +
+            '</form>' +
+            '<div class="email-history-section"><div class="email-history-heading"><h3>Email history</h3><span>Latest 50 messages</span></div><div class="email-history-list" id="creatorEmailHistory"><div class="email-history-empty">Loading email history...</div></div></div>' +
+        '</section>';
+
+    document.body.append(modal);
+    document.body.style.overflow = "hidden";
+    modal.querySelector('[name="message"]').focus();
+
+    try {
+        await refreshCreatorEmailHistory(creator._id);
+    } catch (error) {
+        const history = document.getElementById("creatorEmailHistory");
+        if (history) history.textContent = "Email history could not be loaded: " + error.message;
+    }
+};
+
+const submitCreatorEmail = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const creatorId = form.dataset.creatorId;
+    const subject = String(form.elements.subject.value || "").trim();
+    const message = String(form.elements.message.value || "").trim();
+    const errorBox = document.getElementById("creatorEmailError");
+    const button = document.getElementById("sendCreatorEmailButton");
+
+    errorBox.textContent = "";
+    if (!subject || !message) {
+        errorBox.textContent = "Add both a subject and a message before sending.";
+        return;
+    }
+
+    const payload = { subject, message };
+    const payloadKey = JSON.stringify(payload);
+    if (!emailIdempotencyKey || emailIdempotencyPayload !== payloadKey) {
+        emailIdempotencyKey = createEmailRequestKey();
+        emailIdempotencyPayload = payloadKey;
+    }
+
+    button.disabled = true;
+    button.textContent = "Sending...";
+    try {
+        const response = await apiRequest(
+            API_BASE + "/" + encodeURIComponent(creatorId) + "/emails",
+            {
+                method: "POST",
+                headers: { "Idempotency-Key": emailIdempotencyKey },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        emailIdempotencyKey = null;
+        emailIdempotencyPayload = null;
+        form.elements.message.value = "";
+        await refreshCreatorEmailHistory(creatorId);
+        await fetchWorkspace();
+        showToast(response.message || "Email accepted by provider.");
+    } catch (error) {
+        errorBox.textContent = error.message;
+        showToast(error.message, "error");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Send email ↗";
+    }
+};
+
+const closeCreatorEmail = () => {
+    document.getElementById("creatorEmailModal")?.remove();
+    document.body.style.overflow = "";
+    emailIdempotencyKey = null;
+    emailIdempotencyPayload = null;
+    activeEmailHistory = [];
+};
+
 const editCreator = (id) => {
     const creator = state.creators.find((item) => item._id === id);
     if (!creator) {
@@ -217,6 +353,25 @@ document.addEventListener("click", (event) => {
     if (event.target.closest("[data-retry]")) { fetchWorkspace(); return; }
     const editButton = event.target.closest("[data-edit-id]");
     if (editButton) { editCreator(editButton.dataset.editId); return; }
+    const emailButton = event.target.closest("[data-email-open]");
+    if (emailButton) { void openCreatorEmail(emailButton.dataset.emailOpen); return; }
+    const retryButton = event.target.closest("[data-email-retry]");
+    if (retryButton) {
+        const failed = activeEmailHistory.find((item) => item.id === retryButton.dataset.emailRetry);
+        const form = document.getElementById("creatorEmailForm");
+        if (failed && form) {
+            form.elements.subject.value = failed.subject;
+            form.elements.message.value = failed.messageText;
+            emailIdempotencyKey = failed.idempotencyKey;
+            emailIdempotencyPayload = JSON.stringify({ subject: failed.subject, message: failed.messageText });
+            showToast("Failed message loaded. Review it, then send again.");
+        }
+        return;
+    }
+    if (event.target.closest("[data-email-close]") || event.target.id === "creatorEmailModal") {
+        closeCreatorEmail();
+        return;
+    }
     const deleteButton = event.target.closest("[data-delete-id]");
     if (deleteButton) { deleteCreator(deleteButton.dataset.deleteId); return; }
     if (event.target.closest("#closeCreatorModal") || event.target.closest("#cancelCreatorModal")) { closeCreatorModal(); return; }
@@ -243,6 +398,9 @@ document.addEventListener("input", (event) => {
 });
 
 creatorForm.addEventListener("submit", submitCreatorForm);
+document.addEventListener("submit", (event) => {
+    if (event.target.id === "creatorEmailForm") void submitCreatorEmail(event);
+});
 document.getElementById("mobileMenuButton").addEventListener("click", () => {
     sidebar.classList.add("is-open");
     mobileScrim.classList.add("is-visible");
@@ -270,6 +428,7 @@ window.resetMarQuest = () => {
     state.editingId = null;
     state.loading = false;
     closeCreatorModal();
+    closeCreatorEmail();
     document.getElementById("sidebarCreatorCount").textContent = "0";
     pageHeading.textContent = "Overview";
     pageContent.innerHTML = '<div class="page-loading"><span class="loading-spinner"></span><span>Loading your workspace...</span></div>';
