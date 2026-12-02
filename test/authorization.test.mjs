@@ -90,3 +90,11 @@ test("unknown roles fail closed instead of inheriting permissions", () => {
     assert.equal(res.statusCode, 403);
     assert.equal(nextCalled, false);
 });
+
+test("admin and owner can send creator emails", () => {
+    for (const role of ["admin", "owner"]) {
+        const { res, nextCalled } = runGuard("creators:email", { id: role + "-1", role });
+        assert.equal(res.statusCode, null, role);
+        assert.equal(nextCalled, true, role);
+    }
+});
