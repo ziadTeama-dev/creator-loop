@@ -148,7 +148,7 @@ export const sendCreatorEmail = async ({
             }
 
             // Recover a request interrupted by a server restart. The same provider
-            // idempotency key is reused, so an already accepted message is not resent.
+            // idempotency key is reused, so an accepted message is not sent twice.
             emailRecord = await EmailMessage.findOneAndUpdate(
                 {
                     _id: emailRecord._id,
@@ -162,27 +162,29 @@ export const sendCreatorEmail = async ({
             if (!emailRecord) {
                 throw new HttpError(409, "This email is being retried by another request. Refresh the history.");
             }
-        }
+        } else if (emailRecord.status === "failed") {
+            if (Date.now() - new Date(emailRecord.createdAt).getTime() > IDEMPOTENCY_WINDOW_MS) {
+                throw new HttpError(409, "This retry window has expired. Create a new email to send again.");
+            }
 
-        if (Date.now() - emailRecord.createdAt.getTime() > IDEMPOTENCY_WINDOW_MS) {
-            throw new HttpError(409, "This retry window has expired. Create a new email to send again.");
-        }
+            // Compare-and-set ensures only one request can retry a failed message.
+            emailRecord = await EmailMessage.findOneAndUpdate(
+                { _id: emailRecord._id, status: "failed" },
+                {
+                    $set: {
+                        status: "pending",
+                        failureReason: "",
+                        lastAttemptAt: new Date()
+                    }
+                },
+                { new: true }
+            );
 
-        // Compare-and-set prevents two retries from sending the failed record at once.
-        emailRecord = await EmailMessage.findOneAndUpdate(
-            { _id: emailRecord._id, status: "failed" },
-            {
-                $set: {
-                    status: "pending",
-                    failureReason: "",
-                    lastAttemptAt: new Date()
-                }
-            },
-            { new: true }
-        );
-
-        if (!emailRecord) {
-            throw new HttpError(409, "This email is already being retried. Refresh the history.");
+            if (!emailRecord) {
+                throw new HttpError(409, "This email is already being retried. Refresh the history.");
+            }
+        } else {
+            throw new HttpError(409, "This email cannot be retried in its current state.");
         }
     } else {
         try {
