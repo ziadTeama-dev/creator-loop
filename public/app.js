@@ -1,4 +1,4 @@
-import { escapeHtml, formatDate, showToast } from "./js/shared/ui.js";
+import { escapeHtml, formatDate, safeExternalUrl, showToast } from "./js/shared/ui.js";
 import { createCreatorViews } from "./js/creators/views.js";
 
 const state = {
@@ -199,7 +199,7 @@ const renderEmailHistory = (messages) => {
             '<p>' + escapeHtml(email.messageText) + '</p>' +
             '<div class="email-history-meta"><span>' + formatDate(email.sentAt || email.createdAt) + '</span><span>Reply-To: ' + escapeHtml(email.replyToEmail) + '</span></div>' +
             (email.failureReason ? '<div class="email-failure">' + escapeHtml(email.failureReason) + '</div>' : '') +
-            (email.status === "failed" ? '<button class="text-link" type="button" data-email-retry="' + escapeHtml(email.id) + '">Load failed message to retry</button>' : '') +
+            (["failed", "pending"].includes(email.status) ? '<button class="text-link" type="button" data-email-retry="' + escapeHtml(email.id) + '">' + (email.status === "failed" ? "Load failed message to retry" : "Resume safe retry") + '</button>' : '') +
         '</article>';
     }).join("");
 };
@@ -419,6 +419,7 @@ mobileScrim.addEventListener("click", () => {
 });
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !creatorModal.hidden) closeCreatorModal();
+    if (event.key === "Escape" && document.getElementById("creatorEmailModal")) closeCreatorEmail();
 });
 
 window.initializeMarQuest = fetchWorkspace;
