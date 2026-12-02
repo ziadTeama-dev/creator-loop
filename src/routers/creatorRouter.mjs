@@ -32,7 +32,7 @@ creatorRouter.get("/stats", requirePermission("creators:read"), asyncHandler(get
 creatorRouter.get("/", requirePermission("creators:read"), asyncHandler(getCreators));
 creatorRouter.get("/:id", requirePermission("creators:read"), asyncHandler(getCreatorById));
 creatorRouter.get("/:id/emails", requirePermission("creators:read"), asyncHandler(getCreatorEmails));
-creatorRouter.post("/:id/emails", creatorEmailLimiter, requirePermission("creators:email"), asyncHandler(sendCreatorEmailToCreator));
+creatorRouter.post("/:id/emails", requirePermission("creators:email"), creatorEmailLimiter, asyncHandler(sendCreatorEmailToCreator));
 creatorRouter.post("/", requirePermission("creators:create"), asyncHandler(addCreator));
 creatorRouter.patch("/:id", requirePermission("creators:update"), asyncHandler(updateCreator));
 creatorRouter.delete("/:id", requirePermission("creators:delete"), asyncHandler(deleteCreator));
