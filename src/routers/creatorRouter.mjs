@@ -23,7 +23,7 @@ const creatorEmailLimiter = rateLimit({
     limit: 20,
     standardHeaders: "draft-8",
     legacyHeaders: false,
-    keyGenerator: (req) => String(req.user?.id || req.ip),
+    keyGenerator: (req) => String(req.user.id),
     message: { success: false, message: "You have reached the email sending limit. Try again later." }
 });
 
