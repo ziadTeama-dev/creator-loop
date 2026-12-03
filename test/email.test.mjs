@@ -309,14 +309,13 @@ test("revoked Gmail refresh tokens require the user to reconnect", async () => {
     });
 });
 
-test("HTML email content escapes untrusted text and sender names", () => {
+test("HTML email content escapes untrusted text and does not append platform branding", () => {
     const html = buildOutreachEmailHtml(
-        "<script>alert('x')</script>\nHello & welcome",
-        "Alex <admin>"
+        "<script>alert('x')</script>\nHello & welcome"
     );
 
     assert.ok(html.includes("&lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;"));
     assert.ok(html.includes("Hello &amp; welcome"));
-    assert.ok(html.includes("Alex &lt;admin&gt;"));
     assert.equal(html.includes("<script>"), false);
+    assert.equal(html.includes("MarQuest"), false);
 });
