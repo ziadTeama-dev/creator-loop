@@ -7,4 +7,5 @@
  */
 import "./campaigns.js";
 import "./app.js";
+import "./gmailConnection.js";
 import "./auth.js";
