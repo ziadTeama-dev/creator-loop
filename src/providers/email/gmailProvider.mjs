@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { HttpError } from "../../utils/httpError.mjs";
 import { decryptSecret, encryptSecret } from "../../security/tokenEncryption.mjs";
 import { refreshGoogleAccessToken } from "../../services/gmailOAuthService.mjs";
@@ -14,14 +15,14 @@ const encodeHeader = (value) => {
 const encodeBody = (value) => Buffer.from(String(value || ""), "utf8").toString("base64");
 
 const buildMimeMessage = ({ fromName, fromEmail, to, subject, text, html }) => {
-    const boundary = "marquest_" + Buffer.from(crypto.randomUUID()).toString("hex");
+    const boundary = "marquest_" + randomUUID().replaceAll("-", "");
     const headers = [
         "From: " + encodeHeader(fromName) + " <" + fromEmail + ">",
         "To: " + to,
         "Reply-To: " + fromEmail,
         "Subject: " + encodeHeader(subject),
         "MIME-Version: 1.0",
-        'Content-Type: multipart/alternative; boundary="' + boundary + "'"
+        'Content-Type: multipart/alternative; boundary="' + boundary + '"'
     ];
 
     const body = [
@@ -62,6 +63,7 @@ export const sendWithGmail = async ({
 
     if (tokens.refresh_token) {
         connection.refreshTokenEncrypted = encryptSecret(tokens.refresh_token);
+        await connection.save();
     }
 
     let response;
@@ -120,10 +122,6 @@ export const sendWithGmail = async ({
         );
         error.deliveryUnknown = true;
         throw error;
-    }
-
-    if (tokens.refresh_token) {
-        await connection.save();
     }
 
     return {
