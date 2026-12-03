@@ -22,6 +22,11 @@ const getEncryptionKey = () => {
  * Encrypt OAuth refresh tokens with AES-256-GCM.
  * The version prefix allows the storage format to evolve without ambiguity.
  */
+export const validateTokenEncryptionKey = () => {
+    getEncryptionKey();
+    return true;
+};
+
 export const encryptSecret = (plainText) => {
     if (typeof plainText !== "string" || !plainText) {
         throw new HttpError(400, "A non-empty token is required.");
