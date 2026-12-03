@@ -42,7 +42,11 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
                 : email.status === "pending"
                     ? "is-pending"
                     : "is-failed";
-            const canRetry = ["failed", "pending"].includes(email.status);
+            const currentUserId = document.querySelector(".app-shell")?.dataset.accountId || "";
+            // Message history is shared within the workspace, but only its original
+            // sender can safely retry it with the same sender identity and key.
+            const canRetry = ["failed", "pending"].includes(email.status) &&
+                String(email.sender?.id || "") === currentUserId;
 
             return '<article class="email-history-item">' +
                 '<div class="email-history-top"><strong>' + escapeHtml(email.subject) + '</strong><span class="email-status ' + statusClass + '">' + label + '</span></div>' +
