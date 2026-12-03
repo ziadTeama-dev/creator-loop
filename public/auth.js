@@ -75,6 +75,7 @@ import {
         authScreen.hidden = false;
         authScreen.setAttribute("aria-busy", "false");
         appShell.hidden = true;
+        delete appShell.dataset.accountId;
         errorBox.textContent = "";
         renderForm();
     };
@@ -87,6 +88,7 @@ import {
         authScreen.hidden = true;
         authScreen.setAttribute("aria-busy", "false");
         appShell.hidden = false;
+        appShell.dataset.accountId = user?.id || "";
         document.getElementById("sidebarWorkspaceName").textContent = user?.workspaceName || "Your workspace";
         const name = user?.name || "MarQuest User";
         const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || "").join("") || "M";
