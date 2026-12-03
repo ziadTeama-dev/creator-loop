@@ -25,7 +25,6 @@ export const sendCreatorEmailToCreator = async (req, res) => {
         sender: {
             id: req.user.id,
             name: req.user.name,
-            email: req.user.email
         },
         idempotencyKey: req.get("Idempotency-Key"),
         subject: req.body?.subject,
