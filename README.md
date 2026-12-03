@@ -55,6 +55,7 @@ public/
   campaigns.js            Campaign API operations and event handling
   auth.js                 Registration, login, logout, and session UI
   js/creators/views.js    Dashboard and creator-list rendering
+  js/creators/email.js    Creator email composition, sending, retries, and history
   js/campaigns/views.js   Campaign list, detail, and form rendering
   js/shared/
     apiClient.js          Shared fetch, CSRF, refresh, and workspace headers
