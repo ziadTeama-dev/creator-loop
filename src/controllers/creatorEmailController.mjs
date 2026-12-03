@@ -35,7 +35,7 @@ export const sendCreatorEmailToCreator = async (req, res) => {
         success: true,
         message: result.duplicate
             ? "This email was already accepted by the provider."
-            : "Email accepted by the provider.",
+            : "Email sent from your Gmail account.",
         data: result.message,
         duplicate: result.duplicate
     });
