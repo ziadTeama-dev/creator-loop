@@ -1,5 +1,6 @@
-import { escapeHtml, showToast } from "./js/shared/ui.js";
+import { escapeHtml, safeExternalUrl, showToast } from "./js/shared/ui.js";
 import { createCreatorViews } from "./js/creators/views.js";
+import { createCreatorEmailUI } from "./js/creators/email.js";
 
 const state = {
     page: "overview",
@@ -79,6 +80,11 @@ const fetchWorkspace = async () => {
         if (requestGeneration === workspaceLoadGeneration) state.loading = false;
     }
 };
+
+const creatorEmailUI = createCreatorEmailUI({
+    request: apiRequest,
+    onSent: fetchWorkspace
+});
 
 const renderPage = () => {
     document.querySelectorAll("[data-nav]").forEach((button) => {
@@ -217,6 +223,12 @@ document.addEventListener("click", (event) => {
     if (event.target.closest("[data-retry]")) { fetchWorkspace(); return; }
     const editButton = event.target.closest("[data-edit-id]");
     if (editButton) { editCreator(editButton.dataset.editId); return; }
+    const emailButton = event.target.closest("[data-email-open]");
+    if (emailButton) {
+        const creator = state.creators.find((item) => String(item._id) === String(emailButton.dataset.emailOpen));
+        if (creator) void creatorEmailUI.open(creator);
+        return;
+    }
     const deleteButton = event.target.closest("[data-delete-id]");
     if (deleteButton) { deleteCreator(deleteButton.dataset.deleteId); return; }
     if (event.target.closest("#closeCreatorModal") || event.target.closest("#cancelCreatorModal")) { closeCreatorModal(); return; }
@@ -270,6 +282,7 @@ window.resetMarQuest = () => {
     state.editingId = null;
     state.loading = false;
     closeCreatorModal();
+    creatorEmailUI.close({ force: true });
     document.getElementById("sidebarCreatorCount").textContent = "0";
     pageHeading.textContent = "Overview";
     pageContent.innerHTML = '<div class="page-loading"><span class="loading-spinner"></span><span>Loading your workspace...</span></div>';

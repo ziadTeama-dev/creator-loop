@@ -1,5 +1,6 @@
 import { creator as Creator } from "../model/creator.mjs";
 import { Outreach } from "../model/outreach.mjs";
+import { EmailMessage } from "../model/emailMessage.mjs";
 import { HttpError } from "../utils/httpError.mjs";
 import {
     assertObjectBody,
@@ -146,10 +147,18 @@ export const deleteCreator = async (id, workspaceId) => {
     const deletedCreator = await Creator.findOneAndDelete({ _id: id, workspaceId });
     if (!deletedCreator) throw new HttpError(404, "Creator not found.");
 
-    await Outreach.deleteMany({
-        creator: deletedCreator._id,
-        workspaceId
-    });
+    await Promise.all([
+        Outreach.deleteMany({
+            creator: deletedCreator._id,
+            workspaceId
+        }),
+        // Email history stores recipient details and message content. Remove it
+        // with the creator instead of leaving personal data orphaned in a workspace.
+        EmailMessage.deleteMany({
+            creator: deletedCreator._id,
+            workspaceId
+        })
+    ]);
 
     return deletedCreator;
 };

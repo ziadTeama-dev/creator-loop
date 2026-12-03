@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { connectDatabase } from "./config/database.mjs";
 import { app } from "./app.mjs";
+import { validateTokenEncryptionKey } from "./security/tokenEncryption.mjs";
 
 const port = Number(process.env.PORT) || 3000;
 
@@ -21,6 +22,21 @@ const validateProductionConfig = () => {
     const appOrigin = process.env.APP_ORIGIN;
     if (!appOrigin || new URL(appOrigin).protocol !== "https:") {
         throw new Error("APP_ORIGIN must be set to the public HTTPS origin in production.");
+    }
+
+    const hasAnyGoogleSetting = Boolean(
+        process.env.GOOGLE_CLIENT_ID ||
+        process.env.GOOGLE_CLIENT_SECRET ||
+        process.env.GOOGLE_REDIRECT_URI ||
+        process.env.GMAIL_TOKEN_ENCRYPTION_KEY
+    );
+
+    if (hasAnyGoogleSetting) {
+        if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET ||
+            !process.env.GOOGLE_REDIRECT_URI || new URL(process.env.GOOGLE_REDIRECT_URI).protocol !== "https:") {
+            throw new Error("Configure all Gmail OAuth values and use an HTTPS GOOGLE_REDIRECT_URI in production.");
+        }
+        validateTokenEncryptionKey();
     }
 };
 

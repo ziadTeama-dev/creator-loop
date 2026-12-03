@@ -36,7 +36,7 @@ test("permission guard rejects unauthenticated requests with 401", () => {
 });
 
 test("permission guard allows a member to read, create, and update creators", () => {
-    for (const permission of ["creators:read", "creators:create", "creators:update"]) {
+    for (const permission of ["creators:read", "creators:create", "creators:update", "creators:email"]) {
         const { res, nextCalled } = runGuard(permission, { id: "member-1", role: "member" });
 
         assert.equal(res.statusCode, null, permission);
@@ -89,4 +89,12 @@ test("unknown roles fail closed instead of inheriting permissions", () => {
     assert.equal(hasPermission("superuser", "creators:read"), false);
     assert.equal(res.statusCode, 403);
     assert.equal(nextCalled, false);
+});
+
+test("admin and owner can send creator emails", () => {
+    for (const role of ["admin", "owner"]) {
+        const { res, nextCalled } = runGuard("creators:email", { id: role + "-1", role });
+        assert.equal(res.statusCode, null, role);
+        assert.equal(nextCalled, true, role);
+    }
 });

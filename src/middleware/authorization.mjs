@@ -2,16 +2,16 @@
 // editing every controller. New permissions should be added here first.
 export const ROLE_PERMISSIONS = Object.freeze({
     owner: Object.freeze([
-        "creators:read", "creators:create", "creators:update", "creators:delete",
+        "creators:read", "creators:create", "creators:update", "creators:delete", "creators:email",
         "campaigns:read", "campaigns:create", "campaigns:update", "campaigns:delete",
         "members:manage", "workspace:manage"
     ]),
     admin: Object.freeze([
-        "creators:read", "creators:create", "creators:update", "creators:delete",
+        "creators:read", "creators:create", "creators:update", "creators:delete", "creators:email",
         "campaigns:read", "campaigns:create", "campaigns:update", "campaigns:delete"
     ]),
     member: Object.freeze([
-        "creators:read", "creators:create", "creators:update",
+        "creators:read", "creators:create", "creators:update", "creators:email",
         "campaigns:read", "campaigns:create", "campaigns:update"
     ])
 });
