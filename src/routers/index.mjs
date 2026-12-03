@@ -2,6 +2,7 @@ import { Router } from "express";
 import authRouter from "./authRouter.mjs";
 import creatorRouter from "./creatorRouter.mjs";
 import campaignRouter from "./campaignRouter.mjs";
+import gmailIntegrationRouter from "./gmailIntegrationRouter.mjs";
 import {
     authenticateAccessToken,
     csrfProtection,
@@ -19,6 +20,7 @@ apiRouter.get("/health", (_req, res) => {
 
 // Authentication has its own public/protected route rules.
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/integrations/gmail", gmailIntegrationRouter);
 
 // Product routes share one security boundary. Fine-grained permissions live
 // inside each feature router, immediately before its controller handlers.
