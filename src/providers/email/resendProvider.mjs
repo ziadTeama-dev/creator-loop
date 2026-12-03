@@ -1,6 +1,26 @@
 import { HttpError } from "../../utils/httpError.mjs";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Replies must go to a mailbox controlled by the MarQuest deployment.
+ * Never use an unverified user-supplied account email as Reply-To.
+ */
+export const getEmailReplyToAddress = () => {
+    const configuredAddress = process.env.EMAIL_REPLY_TO || process.env.EMAIL_FROM || "";
+    const bracketedAddress = configuredAddress.match(/<([^<>]+)>/);
+    const address = (bracketedAddress?.[1] || configuredAddress).trim().toLowerCase();
+
+    if (address.length > 254 || !EMAIL_PATTERN.test(address)) {
+        throw new HttpError(
+            503,
+            "Configure EMAIL_REPLY_TO or a valid EMAIL_FROM address on the server."
+        );
+    }
+
+    return address;
+};
 
 export const isEmailProviderConfigured = () =>
     Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
