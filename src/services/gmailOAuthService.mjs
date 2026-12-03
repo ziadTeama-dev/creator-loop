@@ -72,9 +72,6 @@ export const buildGmailAuthorizationUrl = ({ state, codeChallenge }) => {
     return url.toString();
 };
 
-const parseGoogleError = (payload) =>
-    String(payload?.error || payload?.error_description || "Google authorization failed.");
-
 export const exchangeGoogleAuthorizationCode = async (code, codeVerifier, options = {}) => {
     const config = getGoogleConfig();
     const fetchImpl = options.fetchImpl || fetch;
