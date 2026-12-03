@@ -13,6 +13,8 @@ const OAUTH_MESSAGES = {
     error: "Gmail could not be connected. Please try again."
 };
 
+let statusGeneration = 0;
+
 let connectionState = {
     connected: false,
     needsReauthorization: false,
@@ -54,17 +56,20 @@ const refreshConnectionStatus = async () => {
     const button = getButton();
     if (!button || !window.marquestRequest) return;
 
+    const generation = ++statusGeneration;
     button.disabled = true;
     button.textContent = "Checking Gmail...";
 
     try {
         const response = await window.marquestRequest("/api/integrations/gmail");
+        if (generation !== statusGeneration) return;
         connectionState = {
             connected: Boolean(response.data?.connected),
             needsReauthorization: Boolean(response.data?.needsReauthorization),
             email: response.data?.email || null
         };
     } catch (error) {
+        if (generation !== statusGeneration) return;
         connectionState = {
             connected: false,
             needsReauthorization: false,
@@ -128,6 +133,7 @@ const handleOAuthResult = () => {
 };
 
 const resetConnectionState = () => {
+    statusGeneration += 1;
     connectionState = {
         connected: false,
         needsReauthorization: false,
