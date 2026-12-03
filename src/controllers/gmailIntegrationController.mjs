@@ -34,11 +34,15 @@ const clearOAuthCookie = (res) => {
 
 /** Start a browser-bound Google OAuth flow for the currently signed-in user. */
 export const startGmailConnection = async (req, res) => {
+    const authorizationUrl = buildGmailAuthorizationUrl({
+        state: "configuration-check",
+        codeChallenge: "configuration-check"
+    });
     validateTokenEncryptionKey();
 
     const state = createOAuthState();
     const { verifier, challenge } = createPkcePair();
-    const authorizationUrl = buildGmailAuthorizationUrl({
+    const redirectUrl = buildGmailAuthorizationUrl({
         state,
         codeChallenge: challenge
     });
@@ -53,7 +57,7 @@ export const startGmailConnection = async (req, res) => {
 
     // SameSite=Lax is required because Google returns through a top-level GET.
     res.cookie(OAUTH_COOKIE, state, getGoogleOAuthCookieOptions());
-    return res.redirect(authorizationUrl);
+    return res.redirect(redirectUrl);
 };
 
 /**
@@ -112,7 +116,7 @@ export const completeGmailConnection = async (req, res) => {
         // Google may omit a new refresh token when the same account has already
         // granted access. Reuse it only when the verified Google email matches.
         const refreshToken = tokens.refresh_token ||
-            (existingConnection?.email === googleAccount.email
+            (existingConnection?.status === "connected" && existingConnection?.email === googleAccount.email
                 ? decryptSecret(existingConnection.refreshTokenEncrypted)
                 : null);
 
