@@ -7,8 +7,9 @@ import {
 const API_BASE = "/api/creators";
 
 /**
- * Own the creator email modal, sending lifecycle, and message history.
- * Workspace navigation and creator CRUD remain in app.js.
+ * Own the creator email composer, send lifecycle, retries, and history.
+ * The module uses a generation token so a late response cannot render one
+ * creator's history in another creator's composer after fast navigation.
  */
 export const createCreatorEmailUI = ({ request, onSent }) => {
     let activeHistory = [];
@@ -16,6 +17,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
     let idempotencyKey = null;
     let idempotencyPayload = null;
     let sending = false;
+    let modalGeneration = 0;
 
     const createRequestKey = () => {
         if (crypto.randomUUID) return crypto.randomUUID();
@@ -40,25 +42,29 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
                 : email.status === "pending"
                     ? "is-pending"
                     : "is-failed";
+            const canRetry = ["failed", "pending"].includes(email.status);
 
             return '<article class="email-history-item">' +
                 '<div class="email-history-top"><strong>' + escapeHtml(email.subject) + '</strong><span class="email-status ' + statusClass + '">' + label + '</span></div>' +
                 '<p>' + escapeHtml(email.messageText) + '</p>' +
                 '<div class="email-history-meta"><span>' + formatDate(email.sentAt || email.createdAt) + '</span><span>Reply-To: ' + escapeHtml(email.replyToEmail) + '</span></div>' +
                 (email.failureReason ? '<div class="email-failure">' + escapeHtml(email.failureReason) + '</div>' : '') +
-                (email.status === "failed"
-                    ? '<button class="text-link" type="button" data-email-retry="' + escapeHtml(email.id) + '">Load failed message to retry</button>'
+                (canRetry
+                    ? '<button class="text-link" type="button" data-email-retry="' + escapeHtml(email.id) + '">Load message for safe retry</button>'
                     : '') +
             '</article>';
         }).join("");
     };
 
-    const loadHistory = async () => {
-        if (!activeCreatorId) return;
+    const loadHistory = async (creatorId = activeCreatorId, generation = modalGeneration) => {
+        if (!creatorId) return;
 
         const response = await request(
-            API_BASE + "/" + encodeURIComponent(activeCreatorId) + "/emails"
+            API_BASE + "/" + encodeURIComponent(creatorId) + "/emails"
         );
+
+        // Ignore an older history response if the modal has changed since it began.
+        if (generation !== modalGeneration || activeCreatorId !== creatorId) return;
 
         activeHistory = Array.isArray(response.data) ? response.data : [];
         const history = document.getElementById("creatorEmailHistory");
@@ -68,20 +74,35 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         }
     };
 
-    const close = () => {
+    const close = ({ force = false } = {}) => {
+        // A user must not close and reopen a new draft while the outcome of the
+        // current send is unknown. Session reset may force-close the UI safely.
+        if (sending && !force) return false;
+
+        modalGeneration += 1;
         document.getElementById("creatorEmailModal")?.remove();
         document.body.style.overflow = "";
         activeCreatorId = null;
         activeHistory = [];
-        idempotencyKey = null;
-        idempotencyPayload = null;
-        sending = false;
+
+        if (!sending) {
+            idempotencyKey = null;
+            idempotencyPayload = null;
+        }
+
+        return true;
     };
 
     const open = async (creator) => {
         if (!creator?._id) return;
 
+        if (sending) {
+            showToast("An email is still being processed. Wait for its result before opening another composer.", "error");
+            return;
+        }
+
         close();
+        const generation = ++modalGeneration;
         activeCreatorId = String(creator._id);
 
         const hasEmail = Boolean(String(creator.email || "").trim());
@@ -112,28 +133,31 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         if (hasEmail) modal.querySelector('[name="message"]').focus();
 
         try {
-            await loadHistory();
+            await loadHistory(activeCreatorId, generation);
         } catch (error) {
+            if (generation !== modalGeneration) return;
             const history = document.getElementById("creatorEmailHistory");
             if (history) history.textContent = "Email history could not be loaded: " + error.message;
         }
     };
 
-    const loadFailedDraft = (messageId) => {
-        const failed = activeHistory.find((item) => item.id === messageId);
+    const loadRetryDraft = (messageId) => {
+        const pendingOrFailed = activeHistory.find((item) =>
+            item.id === messageId && ["failed", "pending"].includes(item.status)
+        );
         const form = document.getElementById("creatorEmailForm");
 
-        if (!failed || !form) return;
+        if (!pendingOrFailed || !form) return;
 
-        form.elements.subject.value = failed.subject;
-        form.elements.message.value = failed.messageText;
-        idempotencyKey = failed.idempotencyKey;
+        form.elements.subject.value = pendingOrFailed.subject;
+        form.elements.message.value = pendingOrFailed.messageText;
+        idempotencyKey = pendingOrFailed.idempotencyKey;
         idempotencyPayload = JSON.stringify({
-            subject: failed.subject,
-            message: failed.messageText
+            subject: pendingOrFailed.subject,
+            message: pendingOrFailed.messageText
         });
 
-        showToast("Failed message loaded. Review it, then send again.");
+        showToast("Previous message loaded. Review it, then retry safely.");
     };
 
     const send = async (event) => {
@@ -141,6 +165,8 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         if (sending || !activeCreatorId) return;
 
         const form = event.currentTarget;
+        const creatorId = activeCreatorId;
+        const generation = modalGeneration;
         const subject = String(form.elements.subject.value || "").trim();
         const message = String(form.elements.message.value || "").trim();
         const errorBox = document.getElementById("creatorEmailError");
@@ -155,48 +181,72 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         const payload = { subject, message };
         const payloadFingerprint = JSON.stringify(payload);
 
-        // A changed draft is a new send operation; an unchanged retry reuses its key.
+        // A changed draft is a new operation; an unchanged retry reuses its key.
         if (!idempotencyKey || idempotencyPayload !== payloadFingerprint) {
             idempotencyKey = createRequestKey();
             idempotencyPayload = payloadFingerprint;
         }
 
+        const requestKey = idempotencyKey;
         sending = true;
         button.disabled = true;
         button.textContent = "Sending...";
+        document.querySelectorAll("#creatorEmailModal [data-email-close]").forEach((control) => {
+            control.disabled = true;
+        });
 
         try {
             const response = await request(
-                API_BASE + "/" + encodeURIComponent(activeCreatorId) + "/emails",
+                API_BASE + "/" + encodeURIComponent(creatorId) + "/emails",
                 {
                     method: "POST",
-                    headers: { "Idempotency-Key": idempotencyKey },
+                    headers: { "Idempotency-Key": requestKey },
                     body: JSON.stringify(payload)
                 }
             );
 
-            // The server confirmed provider acceptance. Clear the draft before
-            // secondary refreshes so a UI refresh failure can never cause a resend.
+            // Even if the user was signed out while the request was in flight,
+            // never make an accepted email look unsent or offer a fresh-key retry.
+            if (generation !== modalGeneration || activeCreatorId !== creatorId) {
+                showToast(response.message || "Email accepted by the provider.");
+                return;
+            }
+
             idempotencyKey = null;
             idempotencyPayload = null;
             form.elements.message.value = "";
-            showToast(response.message || "Email accepted by provider.");
+            showToast(response.message || "Email accepted by the provider.");
 
             try {
-                await loadHistory();
-                await onSent?.();
+                await loadHistory(creatorId, generation);
+                if (generation === modalGeneration && activeCreatorId === creatorId) {
+                    await onSent?.();
+                }
             } catch (refreshError) {
-                showToast("Email was accepted, but the workspace view could not refresh: " + refreshError.message, "error");
+                showToast("Email was accepted, but the latest view could not refresh: " + refreshError.message, "error");
             }
         } catch (error) {
-            errorBox.textContent = error.message;
-            showToast(error.message, "error");
+            if (generation === modalGeneration && activeCreatorId === creatorId) {
+                errorBox.textContent = error.message;
+                showToast(error.message, "error");
+            }
         } finally {
             sending = false;
-            const currentButton = document.getElementById("sendCreatorEmailButton");
-            if (currentButton) {
-                currentButton.disabled = false;
-                currentButton.textContent = "Send email ↗";
+
+            if (generation === modalGeneration && activeCreatorId === creatorId) {
+                const currentButton = document.getElementById("sendCreatorEmailButton");
+                if (currentButton) {
+                    currentButton.disabled = false;
+                    currentButton.textContent = "Send email ↗";
+                }
+                document.querySelectorAll("#creatorEmailModal [data-email-close]").forEach((control) => {
+                    control.disabled = false;
+                });
+            } else {
+                // A forced session close invalidates the compose UI but not an
+                // in-flight provider call. Drop the in-memory draft after it ends.
+                idempotencyKey = null;
+                idempotencyPayload = null;
             }
         }
     };
@@ -209,7 +259,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         }
 
         const retryButton = event.target.closest("[data-email-retry]");
-        if (retryButton) loadFailedDraft(retryButton.dataset.emailRetry);
+        if (retryButton) loadRetryDraft(retryButton.dataset.emailRetry);
     });
 
     document.addEventListener("submit", (event) => {
@@ -218,5 +268,14 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         }
     });
 
-    return { open, close };
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && document.getElementById("creatorEmailModal")) {
+            close();
+        }
+    });
+
+    return {
+        open,
+        close: (options) => close(options)
+    };
 };
