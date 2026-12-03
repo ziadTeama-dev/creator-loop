@@ -71,6 +71,7 @@ import {
         setActiveWorkspaceId(null);
         window.resetMarQuest?.();
         window.campaignsUI?.reset?.();
+        window.resetGmailConnectionUI?.();
         mode = nextMode;
         authScreen.hidden = false;
         authScreen.setAttribute("aria-busy", "false");
@@ -99,6 +100,7 @@ import {
         const sidebarAvatar = document.querySelector(".profile-avatar");
         if (sidebarAvatar) sidebarAvatar.textContent = initials;
         window.initializeMarQuest?.();
+        window.initializeGmailConnectionUI?.();
     };
 
     const submitForm = async (event) => {
