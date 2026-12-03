@@ -51,7 +51,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
             return '<article class="email-history-item">' +
                 '<div class="email-history-top"><strong>' + escapeHtml(email.subject) + '</strong><span class="email-status ' + statusClass + '">' + label + '</span></div>' +
                 '<p>' + escapeHtml(email.messageText) + '</p>' +
-                '<div class="email-history-meta"><span>' + formatDate(email.sentAt || email.createdAt) + '</span><span>Reply-To: ' + escapeHtml(email.replyToEmail) + '</span></div>' +
+                '<div class="email-history-meta"><span>' + formatDate(email.sentAt || email.createdAt) + '</span><span>From: ' + escapeHtml(email.fromAddress || email.replyToEmail) + '</span></div>' +
                 (email.failureReason ? '<div class="email-failure">' + escapeHtml(email.failureReason) + '</div>' : '') +
                 (canRetry
                     ? '<button class="text-link" type="button" data-email-retry="' + escapeHtml(email.id) + '">Load message for safe retry</button>'
