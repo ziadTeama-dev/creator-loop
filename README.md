@@ -92,9 +92,10 @@ For a normal run, use npm start.
 | JWT_ACCESS_SECRET | Production required | Random secret of at least 32 characters used to sign access JWTs. |
 | APP_ORIGIN | Recommended in production | Canonical public origin, for example `https://app.example.com`. |
 | COOKIE_SECURE | No | Set to `true` when cookies are served over HTTPS. Production enables Secure automatically. |
-| RESEND_API_KEY | Email sending | Server-side Resend API key. Never expose it to the browser or commit it. |
-| EMAIL_FROM | Email sending | Sender identity on a domain verified in Resend, for example `MarQuest <hello@example.com>`. |
-| EMAIL_REPLY_TO | Optional | Deployment-controlled reply inbox. Defaults to the email address parsed from `EMAIL_FROM`. |
+| GOOGLE_CLIENT_ID | Gmail integration | OAuth 2.0 Web application client ID from Google Cloud Console. |
+| GOOGLE_CLIENT_SECRET | Gmail integration | OAuth 2.0 client secret. Server-side only; never expose it to the browser. |
+| GOOGLE_REDIRECT_URI | Gmail integration | Exact OAuth callback URL registered in Google Cloud Console. |
+| GMAIL_TOKEN_ENCRYPTION_KEY | Gmail integration | Base64 encoding of 32 random bytes used to encrypt refresh tokens with AES-256-GCM. Keep it stable and secret. |
 
 Never commit .env. The repository includes .env.example with placeholders only.
 
@@ -102,6 +103,10 @@ Never commit .env. The repository includes .env.example with placeholders only.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| GET | /api/integrations/gmail | Read the signed-in user's Gmail connection status. |
+| GET | /api/integrations/gmail/connect | Start the Google OAuth connection flow. |
+| GET | /api/integrations/gmail/callback | Complete the Google OAuth flow. |
+| DELETE | /api/integrations/gmail | Disconnect the signed-in user's Gmail account. |
 | GET | /api/creators | List creators. Supports q, status, and sort query parameters. |
 | GET | /api/creators/stats | Get dashboard totals. |
 | GET | /api/creators/:id | Get one creator. |
