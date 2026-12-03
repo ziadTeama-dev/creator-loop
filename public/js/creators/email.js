@@ -33,9 +33,9 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
 
         return messages.map((email) => {
             const label = email.status === "sent"
-                ? "Accepted by provider"
+                ? "Sent from Gmail"
                 : email.status === "pending"
-                    ? "Processing"
+                    ? "Check Gmail Sent"
                     : "Failed";
             const statusClass = email.status === "sent"
                 ? "is-sent"
@@ -45,7 +45,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
             const currentUserId = document.querySelector(".app-shell")?.dataset.accountId || "";
             // Message history is shared within the workspace, but only its original
             // sender can safely retry it with the same sender identity and key.
-            const canRetry = ["failed", "pending"].includes(email.status) &&
+            const canRetry = email.status === "failed" &&
                 String(email.sender?.id || "") === currentUserId;
 
             return '<article class="email-history-item">' +
@@ -110,7 +110,10 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         activeCreatorId = String(creator._id);
 
         const hasEmail = Boolean(String(creator.email || "").trim());
-        const replyToLabel = "the configured MarQuest outreach inbox";
+        const appShell = document.querySelector(".app-shell");
+        const gmailConnected = appShell?.dataset.gmailConnected === "true";
+        const gmailEmail = appShell?.dataset.gmailEmail || "";
+        const canSend = hasEmail && gmailConnected;
 
         const modal = document.createElement("div");
         modal.className = "modal-backdrop";
@@ -118,14 +121,15 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         modal.innerHTML =
             '<section class="creator-modal email-composer-modal" role="dialog" aria-modal="true" aria-labelledby="creatorEmailTitle">' +
                 '<div class="modal-header"><div><div class="eyebrow">CREATOR OUTREACH</div><h2 id="creatorEmailTitle">Email ' + escapeHtml(creator.name) + '</h2><p>Write a personal message and keep its history with this creator.</p></div><button class="icon-button" type="button" data-email-close aria-label="Close dialog">×</button></div>' +
-                '<div class="email-account-context"><span>To</span><strong>' + escapeHtml(creator.email || "No email address added") + '</strong><span>Replies go to ' + escapeHtml(replyToLabel) + '</span></div>' +
+                '<div class="email-account-context"><span>From</span><strong>' + escapeHtml(gmailEmail || "Gmail not connected") + '</strong><span>To ' + escapeHtml(creator.email || "No email address added") + '</span></div>' +
                 (!hasEmail ? '<p class="email-sending-note">Add an email address to this creator before sending. You can still review the previous email history below.</p>' : '') +
+                (!gmailConnected ? '<p class="email-sending-note">Connect your Gmail account using the button in the top bar. Your messages will be sent from your own address.</p>' : '') +
                 '<form id="creatorEmailForm" novalidate>' +
                     '<label class="field"><span>Subject</span><input name="subject" maxlength="180" required value="A quick note about ' + escapeHtml(creator.name) + '"' + (!hasEmail ? " disabled" : "") + '></label>' +
                     '<label class="field"><span>Message</span><textarea name="message" rows="7" maxlength="10000" required placeholder="Hi ' + escapeHtml(creator.name) + ',"></textarea></label>' +
-                    '<p class="email-sending-note">Sent through MarQuest’s verified sender. Provider acceptance does not guarantee inbox delivery.</p>' +
+                    '<p class="email-sending-note">This message is sent directly from your connected Gmail account and appears in Gmail Sent.</p>' +
                     '<div class="campaign-form-error" id="creatorEmailError" role="alert"></div>' +
-                    '<div class="modal-footer"><span class="modal-required">One-to-one outreach</span><div class="modal-actions"><button class="button button-ghost" type="button" data-email-close>Close</button><button class="button button-primary" type="submit" id="sendCreatorEmailButton"' + (!hasEmail ? " disabled" : "") + '>Send email ↗</button></div></div>' +
+                    '<div class="modal-footer"><span class="modal-required">One-to-one outreach</span><div class="modal-actions"><button class="button button-ghost" type="button" data-email-close>Close</button><button class="button button-primary" type="submit" id="sendCreatorEmailButton"' + (!hasEmail ? " disabled" : "") + '>Send from Gmail ↗</button></div></div>' +
                 '</form>' +
                 '<div class="email-history-section"><div class="email-history-heading"><h3>Email history</h3><span>Latest 50 messages</span></div><div class="email-history-list" id="creatorEmailHistory"><div class="email-history-empty">Loading email history...</div></div></div>' +
             '</section>';
@@ -133,8 +137,8 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         document.body.append(modal);
         document.body.style.overflow = "hidden";
 
-        modal.querySelector('[name="message"]').disabled = !hasEmail;
-        if (hasEmail) modal.querySelector('[name="message"]').focus();
+        modal.querySelector('[name="message"]').disabled = !canSend;
+        if (canSend) modal.querySelector('[name="message"]').focus();
 
         try {
             await loadHistory(activeCreatorId, generation);
@@ -147,7 +151,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
 
     const loadRetryDraft = (messageId) => {
         const pendingOrFailed = activeHistory.find((item) =>
-            item.id === messageId && ["failed", "pending"].includes(item.status)
+            item.id === messageId && item.status === "failed"
         );
         const form = document.getElementById("creatorEmailForm");
 
@@ -161,7 +165,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
             message: pendingOrFailed.messageText
         });
 
-        showToast("Previous message loaded. Review it, then retry safely.");
+        showToast("Gmail rejected the previous message. Review it, then retry.");
     };
 
     const send = async (event) => {
@@ -241,7 +245,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
                 const currentButton = document.getElementById("sendCreatorEmailButton");
                 if (currentButton) {
                     currentButton.disabled = false;
-                    currentButton.textContent = "Send email ↗";
+                    currentButton.textContent = "Send from Gmail ↗";
                 }
                 document.querySelectorAll("#creatorEmailModal [data-email-close]").forEach((control) => {
                     control.disabled = false;
