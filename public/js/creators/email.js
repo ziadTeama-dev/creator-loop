@@ -106,7 +106,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         activeCreatorId = String(creator._id);
 
         const hasEmail = Boolean(String(creator.email || "").trim());
-        const accountEmail = document.querySelector(".app-shell")?.dataset.accountEmail || "your signed-in account";
+        const replyToLabel = "the configured MarQuest outreach inbox";
 
         const modal = document.createElement("div");
         modal.className = "modal-backdrop";
@@ -114,7 +114,7 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
         modal.innerHTML =
             '<section class="creator-modal email-composer-modal" role="dialog" aria-modal="true" aria-labelledby="creatorEmailTitle">' +
                 '<div class="modal-header"><div><div class="eyebrow">CREATOR OUTREACH</div><h2 id="creatorEmailTitle">Email ' + escapeHtml(creator.name) + '</h2><p>Write a personal message and keep its history with this creator.</p></div><button class="icon-button" type="button" data-email-close aria-label="Close dialog">×</button></div>' +
-                '<div class="email-account-context"><span>To</span><strong>' + escapeHtml(creator.email || "No email address added") + '</strong><span>Replies go to ' + escapeHtml(accountEmail) + '</span></div>' +
+                '<div class="email-account-context"><span>To</span><strong>' + escapeHtml(creator.email || "No email address added") + '</strong><span>Replies go to ' + escapeHtml(replyToLabel) + '</span></div>' +
                 (!hasEmail ? '<p class="email-sending-note">Add an email address to this creator before sending. You can still review the previous email history below.</p>' : '') +
                 '<form id="creatorEmailForm" novalidate>' +
                     '<label class="field"><span>Subject</span><input name="subject" maxlength="180" required value="A quick note about ' + escapeHtml(creator.name) + '"' + (!hasEmail ? " disabled" : "") + '></label>' +
