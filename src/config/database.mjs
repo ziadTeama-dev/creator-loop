@@ -6,6 +6,8 @@ import { User } from "../model/user.mjs";
 import { Workspace } from "../model/workspace.mjs";
 import { AuthSession } from "../model/authSession.mjs";
 import { EmailMessage } from "../model/emailMessage.mjs";
+import { GmailConnection } from "../model/gmailConnection.mjs";
+import { GmailOAuthState } from "../model/gmailOAuthState.mjs";
 
 // Keep the prototype database name so existing installations retain their data.
 const DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017/myapp";
@@ -121,7 +123,9 @@ export const connectDatabase = async () => {
         User.init(),
         Workspace.init(),
         AuthSession.init(),
-        EmailMessage.init()
+        EmailMessage.init(),
+        GmailConnection.init(),
+        GmailOAuthState.init()
     ]);
 
     console.log("MongoDB connected and model indexes are ready.");
