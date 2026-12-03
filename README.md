@@ -148,6 +148,7 @@ The sender identity and reply mailbox are owned by the MarQuest deployment, not 
 - The creator's global outreach status changes to `contacted` only after the provider accepts the message.
 - Send requests use an idempotency key. Retrying the same draft reuses its key to reduce duplicate sends; Resend documents a 24-hour key window.
 - The application limits each account to 20 send attempts per hour in this single-instance MVP. A multi-instance deployment should move this limiter to a shared store.
+- A timed-out send can have an unknown outcome. Retries reuse the provider key for 24 hours; after that window, check the Resend dashboard before creating a new message.
 - Only users with the `creators:email` permission can send. Creator history is workspace-scoped.
 
 Only contact creators where you have an appropriate basis to do so. Respect opt-out requests and applicable anti-spam/privacy requirements. A dedicated unsubscribe and suppression workflow is a future feature.
