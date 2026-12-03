@@ -125,11 +125,11 @@ export const createCreatorEmailUI = ({ request, onSent }) => {
                 (!hasEmail ? '<p class="email-sending-note">Add an email address to this creator before sending. You can still review the previous email history below.</p>' : '') +
                 (!gmailConnected ? '<p class="email-sending-note">Connect your Gmail account using the button in the top bar. Your messages will be sent from your own address.</p>' : '') +
                 '<form id="creatorEmailForm" novalidate>' +
-                    '<label class="field"><span>Subject</span><input name="subject" maxlength="180" required value="A quick note about ' + escapeHtml(creator.name) + '"' + (!hasEmail ? " disabled" : "") + '></label>' +
-                    '<label class="field"><span>Message</span><textarea name="message" rows="7" maxlength="10000" required placeholder="Hi ' + escapeHtml(creator.name) + ',"></textarea></label>' +
+                    '<label class="field"><span>Subject</span><input name="subject" maxlength="180" required value="A quick note about ' + escapeHtml(creator.name) + '"' + (!canSend ? " disabled" : "") + '></label>' +
+                    '<label class="field"><span>Message</span><textarea name="message" rows="7" maxlength="10000" required placeholder="Hi ' + escapeHtml(creator.name) + ',"' + (!canSend ? " disabled" : "") + '></textarea></label>' +
                     '<p class="email-sending-note">This message is sent directly from your connected Gmail account and appears in Gmail Sent.</p>' +
                     '<div class="campaign-form-error" id="creatorEmailError" role="alert"></div>' +
-                    '<div class="modal-footer"><span class="modal-required">One-to-one outreach</span><div class="modal-actions"><button class="button button-ghost" type="button" data-email-close>Close</button><button class="button button-primary" type="submit" id="sendCreatorEmailButton"' + (!hasEmail ? " disabled" : "") + '>Send from Gmail ↗</button></div></div>' +
+                    '<div class="modal-footer"><span class="modal-required">One-to-one outreach</span><div class="modal-actions"><button class="button button-ghost" type="button" data-email-close>Close</button><button class="button button-primary" type="submit" id="sendCreatorEmailButton"' + (!canSend ? " disabled" : "") + '>Send from Gmail ↗</button></div></div>' +
                 '</form>' +
                 '<div class="email-history-section"><div class="email-history-heading"><h3>Email history</h3><span>Latest 50 messages</span></div><div class="email-history-list" id="creatorEmailHistory"><div class="email-history-empty">Loading email history...</div></div></div>' +
             '</section>';
