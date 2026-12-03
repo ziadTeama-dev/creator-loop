@@ -42,7 +42,11 @@ const toHistoryItem = (message) => ({
     sentAt: message.sentAt,
     createdAt: message.createdAt,
     sender: message.senderUser
-        ? { name: message.senderUser.name, email: message.senderUser.email }
+        ? {
+            id: String(message.senderUser._id || message.senderUser),
+            name: message.senderUser.name || "",
+            email: message.senderUser.email || ""
+        }
         : null
 });
 
@@ -262,7 +266,7 @@ export const sendCreatorEmail = async ({
     return {
         message: toHistoryItem({
             ...emailRecord.toObject(),
-            senderUser: { name: sender.name, email: sender.email }
+            senderUser: { _id: sender.id, name: sender.name, email: sender.email }
         }),
         duplicate: false
     };
