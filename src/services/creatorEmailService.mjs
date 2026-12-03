@@ -178,7 +178,7 @@ export const sendCreatorEmail = async ({
             }
         } else if (emailRecord.status === "failed") {
             if (Date.now() - new Date(emailRecord.createdAt).getTime() > IDEMPOTENCY_WINDOW_MS) {
-                throw new HttpError(409, "This retry window has expired. Create a new email to send again.");
+                throw new HttpError(409, "The safe retry window has expired. Check the Resend dashboard before creating another message; the original may have been accepted.");
             }
 
             // Compare-and-set ensures only one request can retry a failed message.
