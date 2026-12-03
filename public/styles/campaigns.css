@@ -1,0 +1,63 @@
+/* Campaign management */
+.campaign-toolbar{display:flex;justify-content:space-between;gap:12px;margin-bottom:17px}
+.campaign-toolbar .search-field{max-width:360px}
+.campaign-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.campaign-card{padding:19px;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,rgba(24,31,42,.94),rgba(19,24,33,.96));cursor:pointer;transition:border-color .16s ease,transform .16s ease}
+.campaign-card:hover{border-color:#4b5b42;transform:translateY(-2px)}
+.campaign-card-top,.campaign-card-footer,.campaign-detail-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.campaign-card h3{margin:15px 0 4px;font:600 18px "Space Grotesk",sans-serif;letter-spacing:-.4px}
+.campaign-game{color:var(--muted);font-size:11px}
+.campaign-description{min-height:35px;margin:12px 0 16px;color:#aab4c0;font-size:11px;line-height:1.6}
+.campaign-mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.campaign-mini-stats div{display:grid;gap:4px}
+.campaign-mini-stats strong{font:600 17px "Space Grotesk",sans-serif}
+.campaign-mini-stats span{color:var(--muted);font-size:9px}
+.campaign-card-footer{margin-top:13px;color:var(--muted);font-size:10px}
+.campaign-status{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid #394353;border-radius:7px;color:#bdc7d2;background:#202936;font-size:9px;font-weight:700;text-transform:capitalize}
+.campaign-status.active{color:var(--green);border-color:rgba(155,219,113,.17);background:rgba(155,219,113,.08)}
+.campaign-status.completed{color:var(--blue);border-color:rgba(133,185,248,.17);background:rgba(133,185,248,.08)}
+.campaign-status.archived{color:#a2acb9}
+.campaign-actions{display:flex;gap:6px}
+.campaign-detail-top{align-items:flex-start;margin-bottom:22px}
+.campaign-detail-copy{min-width:0}
+.campaign-detail-copy h1{margin:5px 0;font:600 31px "Space Grotesk",sans-serif;letter-spacing:-1px}
+.campaign-detail-copy p{margin:0;color:var(--muted);font-size:12px}
+.campaign-detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+.campaign-overview{display:grid;grid-template-columns:1.2fr .8fr;gap:15px;margin-bottom:18px}
+.campaign-info-panel{padding:19px;border:1px solid var(--line);border-radius:var(--radius);background:rgba(20,25,34,.88)}
+.campaign-info-panel h3{margin:0 0 13px;font:600 13px "Space Grotesk",sans-serif}
+.campaign-info-panel p{color:#b2bdc9;font-size:11px;line-height:1.65}
+.campaign-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.campaign-meta span{display:block;color:var(--muted);font-size:9px;margin-bottom:4px}
+.campaign-meta strong{font-size:11px;font-weight:600;overflow-wrap:anywhere}
+.campaign-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.campaign-links a{padding:7px 10px;border:1px solid #34404e;border-radius:7px;color:var(--accent);font-size:10px;text-decoration:none}
+.campaign-links a:hover{background:rgba(199,243,107,.06)}
+.campaign-stats-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:17px}
+.campaign-stat{padding:14px;border:1px solid var(--line);border-radius:12px;background:#151b24}
+.campaign-stat strong{display:block;font:600 23px "Space Grotesk",sans-serif}
+.campaign-stat span{display:block;margin-top:4px;color:var(--muted);font-size:9px}
+.campaign-section{margin-top:17px}
+.campaign-section .panel-header{padding:17px 18px}
+.campaign-table td{font-size:10px}
+.campaign-table .status-select{max-width:135px}
+.campaign-note-editor{display:flex;gap:6px;min-width:180px}
+.campaign-note-editor textarea{width:100%;min-height:38px;resize:vertical;padding:8px;border:1px solid #303a47;border-radius:7px;color:#dfe6ee;background:#10151d;font-size:10px}
+.campaign-note-editor button{align-self:flex-start;padding:7px 8px;border:1px solid #34404e;border-radius:7px;color:var(--accent);background:#1b232e;font-size:9px}
+.campaign-modal{width:min(100%,720px)}
+.campaign-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.campaign-form-grid .field input,.campaign-form-grid .field textarea,.campaign-form-grid .field select{width:100%;height:40px;padding:10px 11px;border:1px solid #303a47;border-radius:8px;outline:none;color:#e7edf3;background:#10151d;font-size:11px}
+.campaign-form-grid .field textarea{height:auto;min-height:75px}
+.campaign-form-grid .field select{color-scheme:dark}
+.creator-pick-list{max-height:270px;overflow:auto;display:grid;gap:7px;padding:4px}
+.creator-pick{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #303a47;border-radius:8px;background:#111720;font-size:11px}
+.creator-pick input{accent-color:var(--accent)}
+.creator-pick span{display:grid;gap:3px}
+.creator-pick small{color:var(--muted);font-size:9px}
+.campaign-form-error{color:var(--red);font-size:10px;min-height:15px}
+.campaign-empty{padding:42px 18px;text-align:center}
+.campaign-empty h3{margin:0;font:600 15px "Space Grotesk",sans-serif}
+.campaign-empty p{max-width:340px;margin:8px auto 16px;color:var(--muted);font-size:11px;line-height:1.6}
+.campaign-link-back{border:0;padding:0;color:var(--accent);background:none;font-size:10px;font-weight:700}
+@media(max-width:940px){.campaign-stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.campaign-overview{grid-template-columns:1fr}}
+@media(max-width:700px){.campaign-grid{grid-template-columns:1fr}.campaign-toolbar{flex-direction:column}.campaign-detail-top{flex-direction:column}.campaign-detail-copy h1{font-size:26px}.campaign-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.campaign-form-grid{grid-template-columns:1fr}.campaign-form-grid .field-full{grid-column:auto}.campaign-modal{padding:20px 17px}}

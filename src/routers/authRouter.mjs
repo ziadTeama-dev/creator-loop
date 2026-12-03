@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.mjs";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import passport from "../config/passport.mjs";
@@ -16,7 +17,7 @@ const authAttemptLimiter = rateLimit({
     message: { success: false, message: "Too many attempts. Please wait a few minutes and try again." }
 });
 
-authRouter.post("/register", authAttemptLimiter, verifyRequestOrigin, register);
+authRouter.post("/register", authAttemptLimiter, verifyRequestOrigin, asyncHandler(register));
 
 authRouter.post("/login", authAttemptLimiter, verifyRequestOrigin, (req, res, next) => {
     // This wrapper lets Passport validate credentials without creating a server session.
@@ -25,8 +26,8 @@ authRouter.post("/login", authAttemptLimiter, verifyRequestOrigin, (req, res, ne
     return login(req, res, next);
 });
 
-authRouter.post("/refresh", verifyRequestOrigin, csrfProtection, refreshSession);
-authRouter.post("/logout", verifyRequestOrigin, csrfProtection, logout);
-authRouter.get("/me", authenticateAccessToken, getCurrentUser);
+authRouter.post("/refresh", verifyRequestOrigin, csrfProtection, asyncHandler(refreshSession));
+authRouter.post("/logout", verifyRequestOrigin, csrfProtection, asyncHandler(logout));
+authRouter.get("/me", authenticateAccessToken, asyncHandler(getCurrentUser));
 
 export default authRouter;

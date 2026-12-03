@@ -24,6 +24,52 @@ MarQuest does not send emails, scrape creator profiles, or discover creators aut
 - Mongoose 8
 - HTML, CSS, and vanilla JavaScript
 
+## Code organization
+
+The application is organized by responsibility rather than keeping startup, business rules, and HTTP responses in the same files.
+
+```text
+src/
+  app.mjs                 Express middleware and application composition
+  server.mjs              Environment validation, database connection, HTTP startup
+  config/
+    database.mjs          Mongo connection, legacy migrations, model indexes
+    passport.mjs          Local credential strategy
+    security.mjs          Helmet and Content-Security-Policy configuration
+  controllers/            Thin HTTP request/response handlers
+  middleware/
+    auth.mjs              JWT, request-origin, and CSRF checks
+    authorization.mjs     Role/permission checks
+    errorHandler.mjs      One error-to-HTTP response boundary
+    notFound.mjs          Consistent 404 response
+  model/                  Mongoose schemas
+  routers/                Feature routes and route composition
+  services/               Authentication, creator, and campaign use cases
+  utils/                  Shared errors, validation, and async route helpers
+
+public/
+  index.html
+  main.js                 Browser module composition root
+  app.js                  Workspace state and creator interactions
+  campaigns.js            Campaign API operations and event handling
+  auth.js                 Registration, login, logout, and session UI
+  js/creators/views.js    Dashboard and creator-list rendering
+  js/campaigns/views.js   Campaign list, detail, and form rendering
+  js/shared/
+    apiClient.js          Shared fetch, CSRF, refresh, and workspace headers
+    ui.js                 Escaping, dates, links, initials, and notifications
+  styles/
+    base.css
+    campaigns.css
+    auth.css
+
+test/                     Model, authorization, validation, and middleware tests
+```
+
+**Request flow:** router → authentication/permission middleware → controller → feature service → model. Expected errors are raised as `HttpError` and formatted by the final error middleware. Controllers should not duplicate database queries or convert errors into their own response shapes.
+
+The frontend uses one shared API client so session refresh, CSRF handling, and workspace-context headers are consistent across features.
+
 ## Run locally
 
 1. Install Node.js 18 or newer and make sure MongoDB is available.
@@ -122,7 +168,7 @@ The original prototype used creatorname, creatorinstegram, and creatoremail. On 
 
 ## Tests
 
-Run npm test. The project uses Node's built-in test runner.
+Run `npm run check` to syntax-check first-party JavaScript modules, then run `npm test`. The project uses Node's built-in test runner.
 
 ## Campaign management
 

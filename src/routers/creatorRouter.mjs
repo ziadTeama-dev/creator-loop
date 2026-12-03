@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.mjs";
 import { Router } from "express";
 import { requirePermission } from "../middleware/authorization.mjs";
 import {
@@ -7,16 +8,16 @@ import {
     getCreatorStats,
     getCreators,
     updateCreator
-} from "../controllers/mediaController.mjs";
+} from "../controllers/creatorController.mjs";
 
 const creatorRouter = Router();
 
 // Keep the statistics route before /:id so "stats" is never treated as an ID.
-creatorRouter.get("/stats", requirePermission("creators:read"), getCreatorStats);
-creatorRouter.get("/", requirePermission("creators:read"), getCreators);
-creatorRouter.get("/:id", requirePermission("creators:read"), getCreatorById);
-creatorRouter.post("/", requirePermission("creators:create"), addCreator);
-creatorRouter.patch("/:id", requirePermission("creators:update"), updateCreator);
-creatorRouter.delete("/:id", requirePermission("creators:delete"), deleteCreator);
+creatorRouter.get("/stats", requirePermission("creators:read"), asyncHandler(getCreatorStats));
+creatorRouter.get("/", requirePermission("creators:read"), asyncHandler(getCreators));
+creatorRouter.get("/:id", requirePermission("creators:read"), asyncHandler(getCreatorById));
+creatorRouter.post("/", requirePermission("creators:create"), asyncHandler(addCreator));
+creatorRouter.patch("/:id", requirePermission("creators:update"), asyncHandler(updateCreator));
+creatorRouter.delete("/:id", requirePermission("creators:delete"), asyncHandler(deleteCreator));
 
 export default creatorRouter;
