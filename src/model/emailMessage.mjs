@@ -25,8 +25,8 @@ const emailMessageSchema = new mongoose.Schema(
         },
         provider: {
             type: String,
-            enum: ["resend"],
-            default: "resend",
+            enum: ["gmail", "resend"],
+            default: "gmail",
             required: true
         },
         providerMessageId: {
