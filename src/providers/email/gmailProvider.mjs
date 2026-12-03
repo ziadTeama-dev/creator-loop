@@ -14,7 +14,7 @@ const encodeHeader = (value) => {
 
 const encodeBody = (value) => Buffer.from(String(value || ""), "utf8").toString("base64");
 
-const buildMimeMessage = ({ fromName, fromEmail, to, subject, text, html }) => {
+export const buildGmailRawMessage = ({ fromName, fromEmail, to, subject, text, html }) => {
     const boundary = "marquest_" + randomUUID().replaceAll("-", "");
     const headers = [
         "From: " + encodeHeader(fromName) + " <" + fromEmail + ">",
@@ -75,7 +75,7 @@ export const sendWithGmail = async ({
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                raw: buildMimeMessage({
+                raw: buildGmailRawMessage({
                     fromName,
                     fromEmail: connection.email,
                     to,
@@ -98,6 +98,15 @@ export const sendWithGmail = async ({
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+        if (response.status >= 500) {
+            const error = new HttpError(
+                503,
+                "Gmail's send result is uncertain. Check your Gmail Sent folder before trying again."
+            );
+            error.deliveryUnknown = true;
+            throw error;
+        }
+
         if (response.status === 401) {
             const error = new HttpError(409, "Gmail authorization is no longer valid. Reconnect your Gmail account.");
             error.code = "GMAIL_REAUTH_REQUIRED";
