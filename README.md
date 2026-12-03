@@ -15,7 +15,7 @@ It helps you keep the creators you already know organized: save their contact de
 - Search, status filtering, and sorting.
 - Responsive dark SaaS interface.
 
-MarQuest sends individual outreach emails through a server-configured Resend account. It does not send bulk campaigns, scrape creator profiles, or discover creators automatically.
+MarQuest sends individual creator outreach emails from each user's own connected Gmail account. It does not send bulk campaigns, scrape creator profiles, or discover creators automatically.
 
 ## Stack
 
@@ -129,28 +129,43 @@ Changing a creator to contacted records contactedAt. Changing to replied records
 
 ## Creator email outreach
 
-The Creators table includes an email action for records with a valid email address. The composer sends a personal, one-to-one message and stores its history against the creator and workspace.
+The Creators table includes an email action for records with a valid email address. Users connect their own Gmail account once, then compose and send one-to-one messages from inside MarQuest. Messages are sent by Gmail as the connected user, so they appear in that user's Gmail Sent folder and replies go to that same address.
 
-### Email provider setup
+### Gmail OAuth setup
 
-1. Create a Resend account and add a sending domain you control.
-2. Publish the DNS records Resend provides and wait until the domain is verified in the Resend dashboard.
-3. Create a Resend API key with permission to send email.
-4. Add `RESEND_API_KEY` and `EMAIL_FROM` to the server's environment. The `EMAIL_FROM` address must belong to the verified domain.
-5. Restart the application and send a test message to an address you control.
+1. Create or select a project in Google Cloud Console.
+2. Enable the **Gmail API** for that project.
+3. Configure the Google Auth Platform consent screen. Use External for personal Google accounts, or Internal only when every user belongs to the same Google Workspace organization.
+4. Add the sensitive scope `https://www.googleapis.com/auth/gmail.send`. MarQuest also requests `openid` and `email` only to identify the Google account being connected. It does not request Gmail read, modify, or mailbox-wide access.
+5. Create an OAuth Client ID with application type **Web application**.
+6. Add the exact callback URL from `GOOGLE_REDIRECT_URI` to the Authorized redirect URIs list. For local development this is `http://localhost:3000/api/integrations/gmail/callback`; production must use the public HTTPS origin.
+7. Copy the Client ID and Client Secret to the server's `.env` file. Generate the encryption key with:
 
-The sender identity and reply mailbox are owned by the MarQuest deployment, not by each individual user. `EMAIL_REPLY_TO` controls where replies go and defaults to the email address parsed from `EMAIL_FROM`. This avoids using an unverified account email as a reply address. MarQuest does not sign in to, or send through, the user's personal Gmail/Outlook mailbox.
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
 
-### Delivery behavior
+8. Add the result as `GMAIL_TOKEN_ENCRYPTION_KEY`, restart MarQuest, sign in, and select **Connect Gmail** in the top bar.
 
-- The email body is plain text in the composer and is safely escaped into the HTML email.
-- Every message is stored in the `EmailMessage` collection with its creator, workspace, sender, subject, content, provider ID, status, and timestamps.
-- The UI records provider acceptance, not guaranteed inbox delivery. Bounce/open/delivery events need provider webhooks and are not currently synchronized.
-- The creator's global outreach status changes to `contacted` only after the provider accepts the message.
-- Send requests use an idempotency key. Retrying the same draft reuses its key to reduce duplicate sends; Resend documents a 24-hour key window.
-- The application limits each account to 20 send attempts per hour in this single-instance MVP. A multi-instance deployment should move this limiter to a shared store.
-- A timed-out send can have an unknown outcome. Retries reuse the provider key for 24 hours; after that window, check the Resend dashboard before creating a new message.
-- Only users with the `creators:email` permission can send. Creator history is workspace-scoped.
+The OAuth flow uses authorization code + PKCE, a one-time state tied to the initiating browser, and offline access. Refresh tokens are encrypted with AES-256-GCM before they are stored in MongoDB. Access tokens are short-lived and are refreshed server-side when a user sends a message.
+
+### Google testing and verification
+
+For development, keep the OAuth app in Testing and add the Google accounts you control as test users. Google limits this mode to the configured test-user list and expires authorizations after seven days when sensitive Gmail scopes such as `gmail.send` are requested. Test users may need to reconnect Gmail during development.
+
+Before making MarQuest available publicly, complete Google's OAuth verification for the sensitive Gmail send scope. This includes accurate app branding, a public home page and privacy policy, domain verification, the requested-scope explanation, and the verification materials Google asks for. A public application should not instruct users to bypass Google's unverified-app warning.
+
+### Sending behavior and safety
+
+- Every MarQuest user connects their own Gmail account. OAuth tokens are tied to the individual user, not shared across the workspace.
+- Creator email history is visible to workspace members, and each message records the MarQuest sender and connected Gmail address.
+- Messages are sent directly through the Gmail API and appear in the sender's Gmail Sent folder. The Gmail OAuth token is never sent to the browser.
+- MarQuest requests `gmail.send` only; it does not read inbox messages, search mail, manage drafts, or modify the mailbox.
+- Send requests use a local idempotency key to prevent duplicate form submissions. Gmail does not provide a send idempotency key. If the network fails after the request begins, the result may be unknown; MarQuest leaves the message pending and asks the user to check Gmail Sent before attempting another send. It deliberately does not auto-retry an uncertain send.
+- Explicit Gmail API rejections are marked failed and can be retried by the original sender. A revoked or expired Google grant changes the connection to reauthorization-required.
+- The application limits each MarQuest account to 20 send attempts per hour in this single-instance MVP. A multi-instance deployment should move this limiter to a shared store.
+- The Creator's global outreach status changes to `contacted` only after Gmail returns a successful send response.
+- MarQuest records Gmail API acceptance, not guaranteed inbox delivery. Bounce/open/delivery tracking and webhooks are not included in this version.
 
 Only contact creators where you have an appropriate basis to do so. Respect opt-out requests and applicable anti-spam/privacy requirements. A dedicated unsubscribe and suppression workflow is a future feature.
 
