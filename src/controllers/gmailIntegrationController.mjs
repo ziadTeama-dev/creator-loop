@@ -34,18 +34,13 @@ const clearOAuthCookie = (res) => {
 
 /** Start a browser-bound Google OAuth flow for the currently signed-in user. */
 export const startGmailConnection = async (req, res) => {
-    const authorizationUrl = buildGmailAuthorizationUrl({
-        state: "configuration-check",
-        codeChallenge: "configuration-check"
-    });
-    validateTokenEncryptionKey();
-
     const state = createOAuthState();
     const { verifier, challenge } = createPkcePair();
     const redirectUrl = buildGmailAuthorizationUrl({
         state,
         codeChallenge: challenge
     });
+    validateTokenEncryptionKey();
 
     await GmailOAuthState.create({
         stateHash: hashOAuthState(state),
