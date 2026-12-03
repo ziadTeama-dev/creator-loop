@@ -46,17 +46,23 @@ const toHistoryItem = (message) => ({
         : null
 });
 
-const markCreatorContacted = async (creator) => {
-    if (creator.status !== "not_contacted") return;
-
-    creator.status = "contacted";
-    creator.contactedAt = creator.contactedAt ?? new Date();
-
+const markCreatorContacted = async (creatorId, workspaceId) => {
     try {
-        await creator.save();
+        // Update only a creator that is still untouched. An atomic condition
+        // prevents a delayed email send from downgrading a concurrent "replied" status.
+        await Creator.findOneAndUpdate(
+            { _id: creatorId, workspaceId, status: "not_contacted" },
+            {
+                $set: {
+                    status: "contacted",
+                    contactedAt: new Date()
+                }
+            },
+            { new: true }
+        );
     } catch (error) {
-        // Email acceptance is authoritative; a profile-status write must never
-        // turn an already accepted message into a failed email attempt.
+        // Provider acceptance is authoritative; a profile-status write must
+        // never turn an already accepted message into a failed email attempt.
         console.error("Email was accepted, but creator status could not be updated:", error.message);
     }
 };
@@ -141,7 +147,7 @@ export const sendCreatorEmail = async ({
         }
 
         if (emailRecord.status === "sent") {
-            await markCreatorContacted(creator);
+            await markCreatorContacted(creator._id, workspaceId);
             return { message: toHistoryItem(emailRecord), duplicate: true };
         }
 
@@ -217,7 +223,7 @@ export const sendCreatorEmail = async ({
                 throw new HttpError(409, "This send request key is already in use.");
             }
             if (existing.status === "sent") {
-                await markCreatorContacted(creator);
+                await markCreatorContacted(creator._id, workspaceId);
                 return { message: toHistoryItem(existing), duplicate: true };
             }
             throw new HttpError(409, "This email is already being processed.");
@@ -250,7 +256,7 @@ export const sendCreatorEmail = async ({
     emailRecord.failureReason = "";
     await emailRecord.save();
 
-    await markCreatorContacted(creator);
+    await markCreatorContacted(creator._id, workspaceId);
 
     return {
         message: toHistoryItem({
