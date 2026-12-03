@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { GmailConnection } from "../model/gmailConnection.mjs";
 import { GmailOAuthState } from "../model/gmailOAuthState.mjs";
 import { User } from "../model/user.mjs";
