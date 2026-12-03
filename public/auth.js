@@ -86,6 +86,7 @@ import {
         setActiveWorkspaceId(user?.workspaceId);
         window.resetMarQuest?.();
         window.campaignsUI?.reset?.();
+        window.resetGmailConnectionUI?.();
         authScreen.hidden = true;
         authScreen.setAttribute("aria-busy", "false");
         appShell.hidden = false;
