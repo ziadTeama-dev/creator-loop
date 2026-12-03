@@ -100,6 +100,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .button-primary { color: var(--accent-ink); background: var(--accent); box-shadow: 0 5px 18px rgba(166,211,90,.1); }
 .button-primary:hover { background: #d4fb84; box-shadow: 0 7px 22px rgba(166,211,90,.17); }
 .button-small { min-height: 36px; padding: 0 13px; font-size: 11px; }
+.gmail-connection-button { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-color: rgba(142, 174, 199, .25); color: #c9d7e2; }
+.gmail-connection-button.is-connected { border-color: rgba(143, 209, 122, .35); color: #a9d98b; }
 .button-plus { font-size: 18px; line-height: 10px; font-weight: 400; }
 .button-arrow { margin-left: 3px; font-size: 15px; }
 .button-ghost { color: #c4ccd6; border-color: #303946; background: #1a202a; }
