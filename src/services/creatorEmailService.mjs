@@ -1,6 +1,6 @@
 import { EmailMessage } from "../model/emailMessage.mjs";
 import { creator as Creator } from "../model/creator.mjs";
-import { sendWithResend, isEmailProviderConfigured } from "../providers/email/resendProvider.mjs";
+import { sendWithResend, isEmailProviderConfigured, getEmailReplyToAddress } from "../providers/email/resendProvider.mjs";
 import { buildOutreachEmailHtml } from "../utils/emailTemplate.mjs";
 import { HttpError } from "../utils/httpError.mjs";
 import { assertObjectId } from "../utils/requestValidation.mjs";
@@ -127,7 +127,8 @@ export const sendCreatorEmail = async ({
         throw new HttpError(400, "Message must contain between 1 and 10000 characters.");
     }
 
-    assertEmail(sender?.email, "account");
+    assertObjectId(sender?.id, "Sender");
+    const replyToEmail = getEmailReplyToAddress();
 
     const creator = await getCreatorForEmail(creatorId, workspaceId);
     assertEmail(creator.email, "creator");
@@ -135,7 +136,7 @@ export const sendCreatorEmail = async ({
         existing.creator.equals(creator._id) &&
         existing.senderUser.equals(sender.id) &&
         existing.recipientEmail === creator.email.toLowerCase() &&
-        existing.replyToEmail === sender.email.toLowerCase() &&
+        existing.replyToEmail === replyToEmail &&
         existing.subject === subject &&
         existing.messageText === message;
 
@@ -208,7 +209,7 @@ export const sendCreatorEmail = async ({
                 provider: "resend",
                 idempotencyKey,
                 recipientEmail: creator.email.toLowerCase(),
-                replyToEmail: sender.email.toLowerCase(),
+                replyToEmail,
                 fromAddress: process.env.EMAIL_FROM,
                 subject,
                 messageText: message,
