@@ -1,7 +1,7 @@
 import { GmailConnection } from "../model/gmailConnection.mjs";
 import { GmailOAuthState } from "../model/gmailOAuthState.mjs";
 import { User } from "../model/user.mjs";
-import { encryptSecret, decryptSecret } from "../security/tokenEncryption.mjs";
+import { encryptSecret, decryptSecret, validateTokenEncryptionKey } from "../security/tokenEncryption.mjs";
 import {
     buildGmailAuthorizationUrl,
     createOAuthState,
@@ -14,7 +14,6 @@ import {
     statesMatch,
     GMAIL_SEND_SCOPE
 } from "../services/gmailOAuthService.mjs";
-import { HttpError } from "../utils/httpError.mjs";
 
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const OAUTH_COOKIE = "mq_gmail_oauth_state";
@@ -35,6 +34,8 @@ const clearOAuthCookie = (res) => {
 
 /** Start a browser-bound Google OAuth flow for the currently signed-in user. */
 export const startGmailConnection = async (req, res) => {
+    validateTokenEncryptionKey();
+
     const state = createOAuthState();
     const { verifier, challenge } = createPkcePair();
     const authorizationUrl = buildGmailAuthorizationUrl({
