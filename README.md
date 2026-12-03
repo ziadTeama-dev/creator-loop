@@ -93,6 +93,7 @@ For a normal run, use npm start.
 | COOKIE_SECURE | No | Set to `true` when cookies are served over HTTPS. Production enables Secure automatically. |
 | RESEND_API_KEY | Email sending | Server-side Resend API key. Never expose it to the browser or commit it. |
 | EMAIL_FROM | Email sending | Sender identity on a domain verified in Resend, for example `MarQuest <hello@example.com>`. |
+| EMAIL_REPLY_TO | Optional | Deployment-controlled reply inbox. Defaults to the email address parsed from `EMAIL_FROM`. |
 
 Never commit .env. The repository includes .env.example with placeholders only.
 
@@ -137,7 +138,7 @@ The Creators table includes an email action for records with a valid email addre
 4. Add `RESEND_API_KEY` and `EMAIL_FROM` to the server's environment. The `EMAIL_FROM` address must belong to the verified domain.
 5. Restart the application and send a test message to an address you control.
 
-The sender identity is owned by the MarQuest deployment, not by each individual user. The signed-in user's account email is used as `Reply-To`, so replies go to that user. MarQuest does not sign in to, or send through, the user's personal Gmail/Outlook mailbox.
+The sender identity and reply mailbox are owned by the MarQuest deployment, not by each individual user. `EMAIL_REPLY_TO` controls where replies go and defaults to the email address parsed from `EMAIL_FROM`. This avoids using an unverified account email as a reply address. MarQuest does not sign in to, or send through, the user's personal Gmail/Outlook mailbox.
 
 ### Delivery behavior
 
