@@ -2,6 +2,7 @@ import { Router } from "express";
 import authRouter from "./authRouter.mjs";
 import creatorRouter from "./creatorRouter.mjs";
 import campaignRouter from "./campaignRouter.mjs";
+import followUpRouter from "./followUpRouter.mjs";
 import {
     authenticateAccessToken,
     csrfProtection,
@@ -35,6 +36,13 @@ apiRouter.use(
     authenticateAccessToken,
     csrfProtection,
     campaignRouter
+);
+apiRouter.use(
+    "/follow-ups",
+    verifyRequestOrigin,
+    authenticateAccessToken,
+    csrfProtection,
+    followUpRouter
 );
 
 export default apiRouter;
