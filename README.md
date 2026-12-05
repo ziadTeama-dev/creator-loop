@@ -52,6 +52,7 @@ public/
   main.js                 Browser module composition root
   app.js                  Workspace state and creator interactions
   campaigns.js            Campaign API operations and event handling
+  follow-ups.js           Follow-up scheduling, filters, and due-date workspace
   auth.js                 Registration, login, logout, and session UI
   js/creators/views.js    Dashboard and creator-list rendering
   js/campaigns/views.js   Campaign list, detail, and form rendering
@@ -61,6 +62,7 @@ public/
   styles/
     base.css
     campaigns.css
+    follow-ups.css
     auth.css
 
 test/                     Model, authorization, validation, and middleware tests
@@ -176,19 +178,28 @@ Campaigns organize outreach for a specific game promotion. Existing creator prof
 
 Campaign fields include name, game name, genre, description, goal, status, start/end dates, and Steam/demo/trailer/press-kit URLs. Campaign status values are `draft`, `active`, `completed`, and `archived`.
 
+### Follow-up center
+
+Follow-ups are stored on campaign-specific `Outreach` assignments, so the same creator can have different follow-up dates in different campaigns. A follow-up may be scheduled only after the outreach status becomes `contacted` or `replied`. Resetting an assignment to `not_contacted` clears its pending follow-up; marking a follow-up done is represented by setting `nextFollowUpAt` to `null`.
+
+The `GET /api/follow-ups` endpoint returns a workspace-scoped, paginated list plus `overdue`, `today`, and `upcoming` counts. The browser supplies `dayStart` and `dayEnd` as ISO timestamps computed from its local calendar day, so the Today bucket follows the user's timezone. If omitted by an API client, UTC day boundaries are used.
+
+Schedule, reschedule, or clear a follow-up through the existing `PATCH /api/campaigns/:id/creators/:outreachId` endpoint using `nextFollowUpAt` (an ISO timestamp or `null`). The Follow-ups page and Campaign Details editor use the same endpoint.
+
 ### Campaign API
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/campaigns` | List campaigns with creator-count and outreach statistics. Supports `q` and `status`. |
+| GET | `/api/follow-ups` | List scheduled follow-ups. Supports `bucket`, `campaignId`, `q`, `page`, `limit`, `dayStart`, and `dayEnd`. |
 | POST | `/api/campaigns` | Create a campaign. |
 | GET | `/api/campaigns/:id` | Get campaign details, assigned creators, and statistics. |
 | PATCH | `/api/campaigns/:id` | Update campaign fields. |
 | DELETE | `/api/campaigns/:id` | Delete a campaign and its assignments; creator profiles remain. |
 | POST | `/api/campaigns/:id/creators` | Assign existing creators using `{ "creatorIds": ["..."] }`. |
-| PATCH | `/api/campaigns/:id/creators/:outreachId` | Update campaign-specific `status` and/or `notes`. |
+| PATCH | `/api/campaigns/:id/creators/:outreachId` | Update campaign-specific `status`, `notes`, and/or `nextFollowUpAt`. |
 | DELETE | `/api/campaigns/:id/creators/:outreachId` | Remove an assignment without deleting the creator. |
 
-The Outreach collection has a unique compound index on `campaign + creator`. The application waits for this index to be initialized before starting its HTTP listener. Deleting a creator also removes that creator's campaign assignments so campaign counts do not include dangling records.
+The Outreach collection has a unique compound index on `campaign + creator` and a partial workspace/date index for scheduled follow-ups. The application waits for this index to be initialized before starting its HTTP listener. Deleting a creator also removes that creator's campaign assignments so campaign counts do not include dangling records.
 
 Run `npm test` to run the creator and campaign schema tests. Campaign tests validate schema rules and index definition; they do not replace integration tests against a live MongoDB instance.

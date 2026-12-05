@@ -86,11 +86,12 @@ const renderPage = () => {
     });
     if (state.page === "creators") renderCreators();
     else if (state.page === "campaigns" && window.campaignsUI) window.campaignsUI.render();
+    else if (state.page === "follow-ups" && window.followUpsUI) window.followUpsUI.render();
     else renderDashboard();
 };
 
 const setPage = (page) => {
-    state.page = ["creators", "campaigns"].includes(page) ? page : "overview";
+    state.page = ["creators", "campaigns", "follow-ups"].includes(page) ? page : "overview";
     sidebar.classList.remove("is-open");
     mobileScrim.classList.remove("is-visible");
     renderPage();
@@ -270,6 +271,7 @@ window.resetMarQuest = () => {
     state.editingId = null;
     state.loading = false;
     closeCreatorModal();
+    window.followUpsUI?.reset();
     document.getElementById("sidebarCreatorCount").textContent = "0";
     pageHeading.textContent = "Overview";
     pageContent.innerHTML = '<div class="page-loading"><span class="loading-spinner"></span><span>Loading your workspace...</span></div>';

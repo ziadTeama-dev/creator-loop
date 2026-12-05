@@ -29,6 +29,30 @@ const normalizeCampaignValue = (field, value) => {
     return value;
 };
 
+/**
+ * Parse a JSON ISO date for a scheduled follow-up.
+ * Null explicitly clears the pending action; invalid values are rejected.
+ */
+export const assertFollowUpCanBeScheduled = (status, nextFollowUpAt) => {
+    if (nextFollowUpAt && !["contacted", "replied"].includes(status)) {
+        throw new HttpError(400, "A follow-up can only be scheduled after a creator has been contacted.");
+    }
+};
+
+export const normalizeFollowUpDate = (value) => {
+    if (value === null) return null;
+    if (typeof value !== "string" || !value.trim()) {
+        throw new HttpError(400, "Provide a valid follow-up date or null to clear it.");
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        throw new HttpError(400, "The follow-up date is invalid.");
+    }
+
+    return date;
+};
+
 const loadCampaignOrThrow = async (id, workspaceId) => {
     const campaign = await Campaign.findOne({ _id: id, workspaceId });
     if (!campaign) throw new HttpError(404, "Campaign not found.");
@@ -303,9 +327,15 @@ export const updateCampaignCreator = async (
     assertObjectId(outreachId, "Outreach");
     assertObjectBody(body);
 
-    const updates = pickFields(body, ["status", "notes"], normalizeCampaignValue);
+    const updates = pickFields(
+        body,
+        ["status", "notes", "nextFollowUpAt"],
+        (field, value) => field === "nextFollowUpAt"
+            ? normalizeFollowUpDate(value)
+            : normalizeCampaignValue(field, value)
+    );
     if (Object.keys(updates).length === 0) {
-        throw new HttpError(400, "Provide a status or notes value to update.");
+        throw new HttpError(400, "Provide a status, notes, or follow-up date to update.");
     }
     if (
         Object.prototype.hasOwnProperty.call(updates, "status") &&
@@ -324,8 +354,16 @@ export const updateCampaignCreator = async (
         throw new HttpError(404, "Creator assignment not found in this campaign.");
     }
 
+    const resultingStatus = updates.status || record.status;
+    if (Object.prototype.hasOwnProperty.call(updates, "nextFollowUpAt")) {
+        assertFollowUpCanBeScheduled(resultingStatus, updates.nextFollowUpAt);
+    }
+
     if (Object.prototype.hasOwnProperty.call(updates, "notes")) {
         record.notes = updates.notes;
+    }
+    if (Object.prototype.hasOwnProperty.call(updates, "nextFollowUpAt")) {
+        record.nextFollowUpAt = updates.nextFollowUpAt;
     }
 
     if (Object.prototype.hasOwnProperty.call(updates, "status")) {
@@ -335,6 +373,8 @@ export const updateCampaignCreator = async (
         if (updates.status === "not_contacted") {
             record.contactedAt = null;
             record.repliedAt = null;
+            // An untouched assignment cannot keep a pending follow-up.
+            record.nextFollowUpAt = null;
         } else if (updates.status === "contacted") {
             record.contactedAt = record.contactedAt || now;
             record.repliedAt = null;

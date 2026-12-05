@@ -6,5 +6,6 @@
  * Load campaigns and workspace UI before auth restores the current session.
  */
 import "./campaigns.js";
+import "./follow-ups.js";
 import "./app.js";
 import "./auth.js";

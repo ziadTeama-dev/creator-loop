@@ -32,11 +32,18 @@ const outreachSchema = new mongoose.Schema(
             default: ""
         },
         contactedAt: { type: Date, default: null },
-        repliedAt: { type: Date, default: null }
+        repliedAt: { type: Date, default: null },
+        // A follow-up belongs to this campaign assignment, not the global creator profile.
+        nextFollowUpAt: { type: Date, default: null }
     },
     { timestamps: true }
 );
 
 outreachSchema.index({ campaign: 1, creator: 1 }, { unique: true });
+// Exclude assignments without a scheduled date from the follow-up lookup index.
+outreachSchema.index(
+    { workspaceId: 1, nextFollowUpAt: 1 },
+    { partialFilterExpression: { nextFollowUpAt: { $type: "date" } } }
+);
 
 export const Outreach = mongoose.model("Outreach", outreachSchema);
