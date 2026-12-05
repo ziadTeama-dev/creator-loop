@@ -197,7 +197,7 @@ Schedule, reschedule, or clear a follow-up through the existing `PATCH /api/camp
 | PATCH | `/api/campaigns/:id` | Update campaign fields. |
 | DELETE | `/api/campaigns/:id` | Delete a campaign and its assignments; creator profiles remain. |
 | POST | `/api/campaigns/:id/creators` | Assign existing creators using `{ "creatorIds": ["..."] }`. |
-| PATCH | `/api/campaigns/:id/creators/:outreachId` | Update campaign-specific `status` and/or `notes`. |
+| PATCH | `/api/campaigns/:id/creators/:outreachId` | Update campaign-specific `status`, `notes`, and/or `nextFollowUpAt`. |
 | DELETE | `/api/campaigns/:id/creators/:outreachId` | Remove an assignment without deleting the creator. |
 
 The Outreach collection has a unique compound index on `campaign + creator` and a partial workspace/date index for scheduled follow-ups. The application waits for this index to be initialized before starting its HTTP listener. Deleting a creator also removes that creator's campaign assignments so campaign counts do not include dangling records.

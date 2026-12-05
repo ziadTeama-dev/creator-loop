@@ -33,6 +33,12 @@ const normalizeCampaignValue = (field, value) => {
  * Parse a JSON ISO date for a scheduled follow-up.
  * Null explicitly clears the pending action; invalid values are rejected.
  */
+export const assertFollowUpCanBeScheduled = (status, nextFollowUpAt) => {
+    if (nextFollowUpAt && !["contacted", "replied"].includes(status)) {
+        throw new HttpError(400, "A follow-up can only be scheduled after a creator has been contacted.");
+    }
+};
+
 export const normalizeFollowUpDate = (value) => {
     if (value === null) return null;
     if (typeof value !== "string" || !value.trim()) {
@@ -329,7 +335,7 @@ export const updateCampaignCreator = async (
             : normalizeCampaignValue(field, value)
     );
     if (Object.keys(updates).length === 0) {
-        throw new HttpError(400, "Provide a status or notes value to update.");
+        throw new HttpError(400, "Provide a status, notes, or follow-up date to update.");
     }
     if (
         Object.prototype.hasOwnProperty.call(updates, "status") &&
@@ -349,12 +355,8 @@ export const updateCampaignCreator = async (
     }
 
     const resultingStatus = updates.status || record.status;
-    if (
-        Object.prototype.hasOwnProperty.call(updates, "nextFollowUpAt") &&
-        updates.nextFollowUpAt &&
-        !["contacted", "replied"].includes(resultingStatus)
-    ) {
-        throw new HttpError(400, "A follow-up can only be scheduled after a creator has been contacted.");
+    if (Object.prototype.hasOwnProperty.call(updates, "nextFollowUpAt")) {
+        assertFollowUpCanBeScheduled(resultingStatus, updates.nextFollowUpAt);
     }
 
     if (Object.prototype.hasOwnProperty.call(updates, "notes")) {

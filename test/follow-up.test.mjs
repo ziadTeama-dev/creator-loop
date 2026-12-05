@@ -7,7 +7,7 @@ import {
     getFollowUps,
     resolveDayBounds
 } from "../src/services/followUpService.mjs";
-import { normalizeFollowUpDate } from "../src/services/campaignService.mjs";
+import { assertFollowUpCanBeScheduled, normalizeFollowUpDate } from "../src/services/campaignService.mjs";
 import { hasPermission } from "../src/middleware/authorization.mjs";
 
 test("outreach follow-up date defaults to null and has a partial workspace/date index", () => {
@@ -56,6 +56,17 @@ test("follow-up buckets use half-open local-day ranges", () => {
     });
     assert.equal(buildBucketDateMatch("all", start, end), null);
     assert.throws(() => buildBucketDateMatch("tomorrow", start, end), /bucket is invalid/i);
+});
+
+test("follow-ups cannot be scheduled before outreach begins", () => {
+    const scheduledDate = new Date("2026-12-10T12:00:00.000Z");
+    assert.throws(
+        () => assertFollowUpCanBeScheduled("not_contacted", scheduledDate),
+        /only be scheduled after a creator has been contacted/i
+    );
+    assert.doesNotThrow(() => assertFollowUpCanBeScheduled("contacted", scheduledDate));
+    assert.doesNotThrow(() => assertFollowUpCanBeScheduled("replied", scheduledDate));
+    assert.doesNotThrow(() => assertFollowUpCanBeScheduled("not_contacted", null));
 });
 
 test("follow-up date updates accept ISO dates and null, but reject invalid values", () => {
