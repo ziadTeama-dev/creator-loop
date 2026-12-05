@@ -162,9 +162,13 @@ export const getFollowUps = async (workspaceId, filters = {}) => {
         });
     }
 
-    const filterPipeline = dateMatch ? [{ $match: dateMatch }] : [];
+    // MongoDB does not allow a $facet stage inside another $facet stage.
+    // Keep stats, page results, and the filtered count as sibling facet pipelines.
+    const bucketStages = dateMatch ? [{ $match: dateMatch }] : [];
     pipeline.push({
         $facet: {
+            // Counts intentionally ignore the selected bucket so all four cards
+            // remain visible and consistent while the user switches tabs.
             stats: [
                 {
                     $group: {
@@ -189,37 +193,33 @@ export const getFollowUps = async (workspaceId, filters = {}) => {
                     }
                 }
             ],
-            filtered: [
-                ...filterPipeline,
+            items: [
+                ...bucketStages,
+                { $sort: { nextFollowUpAt: 1, _id: 1 } },
+                { $skip: (page - 1) * limit },
+                { $limit: limit },
                 {
-                    $facet: {
-                        items: [
-                            { $sort: { nextFollowUpAt: 1, _id: 1 } },
-                            { $skip: (page - 1) * limit },
-                            { $limit: limit },
-                            {
-                                $project: {
-                                    _id: 1,
-                                    status: 1,
-                                    notes: 1,
-                                    contactedAt: 1,
-                                    repliedAt: 1,
-                                    nextFollowUpAt: 1,
-                                    creator: 1,
-                                    campaign: 1
-                                }
-                            }
-                        ],
-                        pagination: [{ $count: "total" }]
+                    $project: {
+                        _id: 1,
+                        status: 1,
+                        notes: 1,
+                        contactedAt: 1,
+                        repliedAt: 1,
+                        nextFollowUpAt: 1,
+                        creator: 1,
+                        campaign: 1
                     }
                 }
+            ],
+            pagination: [
+                ...bucketStages,
+                { $count: "total" }
             ]
         }
     });
 
     const [aggregateResult] = await Outreach.aggregate(pipeline);
-    const filtered = aggregateResult?.filtered?.[0] || {};
-    const total = filtered.pagination?.[0]?.total || 0;
+    const total = aggregateResult?.pagination?.[0]?.total || 0;
     const stats = aggregateResult?.stats?.[0] || {
         total: 0,
         overdue: 0,
@@ -228,7 +228,7 @@ export const getFollowUps = async (workspaceId, filters = {}) => {
     };
 
     return {
-        items: filtered.items || [],
+        items: aggregateResult?.items || [],
         pagination: {
             page,
             limit,

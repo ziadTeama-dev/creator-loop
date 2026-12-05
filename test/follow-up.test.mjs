@@ -88,10 +88,8 @@ test("follow-up read pipeline is scoped to the workspace and campaign filters", 
         capturedPipeline = pipeline;
         return [{
             stats: [{ total: 2, overdue: 1, today: 1, upcoming: 0 }],
-            filtered: [{
-                items: [],
-                pagination: [{ total: 0 }]
-            }]
+            items: [],
+            pagination: [{ total: 0 }]
         }];
     });
 
@@ -113,8 +111,16 @@ test("follow-up read pipeline is scoped to the workspace and campaign filters", 
     assert.equal(result.stats.overdue, 1);
     assert.equal(result.stats.today, 1);
 
-    const facet = capturedPipeline.at(-1).$facet;
-    assert.ok(facet.filtered[0].$match.nextFollowUpAt.$gte instanceof Date);
+    const facetStages = capturedPipeline.filter((stage) => stage.$facet);
+    assert.equal(facetStages.length, 1, "The aggregation must contain exactly one $facet stage.");
+
+    const facet = facetStages[0].$facet;
+    assert.ok(facet.items[0].$match.nextFollowUpAt.$gte instanceof Date);
+    assert.ok(facet.pagination[0].$match.nextFollowUpAt.$gte instanceof Date);
+    assert.ok(facet.stats.some((stage) => stage.$group), "Stats should be calculated independently of the selected bucket.");
+    for (const stages of Object.values(facet)) {
+        assert.equal(stages.some((stage) => stage.$facet), false, "Nested $facet stages are not supported by MongoDB.");
+    }
 });
 
 test("members can read follow-ups using the campaign read permission", () => {
