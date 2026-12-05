@@ -258,6 +258,33 @@ import { createCampaignViews } from "./js/campaigns/views.js";
             } catch (error) { notify(error.message, true); }
             return;
         }
+        const saveFollowUp = target.closest("[data-save-follow-up]");
+        if (saveFollowUp) {
+            const id = saveFollowUp.dataset.saveFollowUp;
+            const input = root.querySelector('[data-follow-up-date="' + CSS.escape(id) + '"]');
+            if (!input) return;
+            const selectedDate = input.value ? new Date(input.value) : null;
+            if (input.value && Number.isNaN(selectedDate.getTime())) {
+                notify("Choose a valid follow-up date.", true);
+                return;
+            }
+
+            saveFollowUp.disabled = true;
+            try {
+                await request(API + "/" + encodeURIComponent(state.activeId) + "/creators/" + encodeURIComponent(id), {
+                    method: "PATCH",
+                    body: JSON.stringify({ nextFollowUpAt: selectedDate ? selectedDate.toISOString() : null })
+                });
+                await refreshDetail();
+                notify(selectedDate ? "Follow-up scheduled." : "Follow-up cleared.");
+            } catch (error) {
+                notify(error.message, true);
+            } finally {
+                saveFollowUp.disabled = false;
+            }
+            return;
+        }
+
         const saveNotes = target.closest("[data-save-notes]");
         if (saveNotes) {
             const id = saveNotes.dataset.saveNotes;

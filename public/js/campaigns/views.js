@@ -20,6 +20,14 @@ export const createCampaignViews = ({
     const OUTREACH_STATUSES = outreachStatuses;
 
     const statusLabel = (status) => String(status || "draft").replaceAll("_", " ");
+    const toDateTimeLocal = (value) => {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const pad = (part) => String(part).padStart(2, "0");
+        return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+            "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    };
     const getStats = (stats = {}) => [
         ["Total creators", stats.total || 0],
         ["Not contacted", stats.notContacted || 0],
@@ -103,8 +111,9 @@ export const createCampaignViews = ({
                 '<td>' + escapeHtml(platforms) + '</td><td><select class="status-select status-' + escapeHtml(record.status) + '" data-outreach-status="' + escapeHtml(record._id) + '">' +
                 Object.entries(OUTREACH_STATUSES).map(([value, label]) => '<option value="' + value + '"' + (record.status === value ? " selected" : "") + '>' + label + '</option>').join("") +
                 '</select></td><td><div class="campaign-note-editor"><textarea maxlength="1200" data-outreach-notes="' + escapeHtml(record._id) + '" aria-label="Notes for ' + escapeHtml(creator.name) + '" placeholder="Add campaign notes...">' + escapeHtml(record.notes || "") + '</textarea><button type="button" data-save-notes="' + escapeHtml(record._id) + '">Save</button></div></td>' +
+                '<td><div class="campaign-followup-editor"><input type="datetime-local" data-follow-up-date="' + escapeHtml(record._id) + '" value="' + toDateTimeLocal(record.nextFollowUpAt) + '" aria-label="Next follow-up for ' + escapeHtml(creator.name) + '"' + (record.status === "not_contacted" ? " disabled" : "") + '><button type="button" data-save-follow-up="' + escapeHtml(record._id) + '"' + (record.status === "not_contacted" ? " disabled" : "") + '>Save</button></div></td>' +
                 '<td><button class="action-button action-delete" type="button" data-campaign-remove="' + escapeHtml(record._id) + '" aria-label="Remove ' + escapeHtml(creator.name) + '" title="Remove from campaign">×</button></td></tr>';
-        }).join("") : '<tr><td colspan="5"><div class="empty-state"><div class="empty-illustration">✳</div><h3>No creators in this campaign yet</h3><p>Add creators from your existing network to start tracking this campaign.</p></div></td></tr>';
+        }).join("") : '<tr><td colspan="6"><div class="empty-state"><div class="empty-illustration">✳</div><h3>No creators in this campaign yet</h3><p>Add creators from your existing network to start tracking this campaign.</p></div></td></tr>';
 
         root.innerHTML =
             '<section class="campaign-detail-top"><div class="campaign-detail-copy"><button class="campaign-link-back" type="button" data-campaign-back>← All campaigns</button><div style="margin-top:13px"><span class="campaign-status ' + escapeHtml(campaign.status) + '">' + escapeHtml(statusLabel(campaign.status)) + '</span></div><h1>' + escapeHtml(campaign.name) + '</h1><p>' + escapeHtml(campaign.gameName) + (campaign.genre ? ' · ' + escapeHtml(campaign.genre) : '') + '</p></div>' +
@@ -121,7 +130,7 @@ export const createCampaignViews = ({
             (links ? '<div class="campaign-links">' + links + '</div>' : '<p>No game links added yet.</p>') + '</article>' +
             '<article class="campaign-info-panel"><h3>Game details</h3><div class="campaign-meta"><div><span>Game</span><strong>' + escapeHtml(campaign.gameName) + '</strong></div><div><span>Genre</span><strong>' + escapeHtml(campaign.genre || "Not specified") + '</strong></div></div><p>Keep this campaign focused on the creators and outreach activity supporting this game.</p></article></section>' +
             '<section class="panel campaign-section"><div class="panel-header"><div><h2 class="panel-title">Campaign creators</h2><p class="panel-subtitle">Outreach status and notes are stored separately for this campaign.</p></div><button class="button button-primary button-small" type="button" data-campaign-add-creators>+ Add creators</button></div>' +
-            '<div class="table-scroll"><table class="creators-table campaign-table"><thead><tr><th>Creator</th><th>Platforms</th><th>Outreach status</th><th>Campaign notes</th><th></th></tr></thead><tbody>' + creatorRows + '</tbody></table></div></section>';
+            '<div class="table-scroll"><table class="creators-table campaign-table"><thead><tr><th>Creator</th><th>Platforms</th><th>Outreach status</th><th>Campaign notes</th><th>Next follow-up</th><th></th></tr></thead><tbody>' + creatorRows + '</tbody></table></div></section>';
     };
 
     const openCampaignForm = (campaign = null) => {
